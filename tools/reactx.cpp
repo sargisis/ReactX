@@ -229,10 +229,11 @@ void showFailure(const fs::path& root, const std::string& preset, const std::str
     std::ofstream(file, std::ios::binary) << log;
     if (gVerbose) return;  // it has been shown already
     const bool ru = explain::russianLocale();
-    std::string text = explain::report(log, {.root = root, .russian = ru});
+    std::string text = explain::report(log, {.root = root, .buildDir = file.parent_path(), .russian = ru});
     if (text.empty()) {  // nothing recognized: the end of the output, where the reason usually is
         std::vector<std::string_view> lines;
         for (auto part : std::views::split(std::string_view(log), '\n')) lines.emplace_back(part.begin(), part.end());
+        while (!lines.empty() && lines.back().empty()) lines.pop_back();
         std::size_t from = lines.size() > 30 ? lines.size() - 30 : 0;
         for (std::size_t i = from; i < lines.size(); ++i) std::println(stderr, "{}", lines[i]);
     } else {
@@ -1140,8 +1141,13 @@ int cmdInstall(const std::vector<std::string>& args) {
     return 0;
 }
 
-// Configures (first time) and builds a preset; returns true on success.
-bool build(const fs::path& root, const std::string& preset, const std::string& target = {}) {
+// Why build() failed: CMake couldn't configure the project, the project has no
+// such target, or a build step (compiler, linker, ...) failed.
+enum class BuildFailure { Configure, NoTarget, Step };
+
+// Configures (first time) and builds a preset; returns true on success, else
+// says in `why` (when given) what failed.
+bool build(const fs::path& root, const std::string& preset, const std::string& target = {}, BuildFailure* why = nullptr) {
     if (preset == "web" && !std::getenv("EMSDK"))
         fail("the web build needs Emscripten: run `reactx install` (or set EMSDK)");
     fs::path cache = root / "build" / preset / "CMakeCache.txt";
@@ -1160,6 +1166,7 @@ bool build(const fs::path& root, const std::string& preset, const std::string& t
         std::string log;
         if (runLogged(configure, root, log) != 0) {
             showFailure(root, preset, log);
+            if (why) *why = BuildFailure::Configure;
             return false;
         }
     }
@@ -1168,6 +1175,11 @@ bool build(const fs::path& root, const std::string& preset, const std::string& t
     std::string log;
     if (runLogged(command, root, log) != 0) {
         showFailure(root, preset, log);
+        // Ninja's words (the presets use Ninja).
+        bool noTarget = !target.empty() && log.contains("ninja: error: unknown target '" + target + "'");
+        // The build runs CMake again when CMakeLists.txt changed: that can fail too.
+        bool configure = log.contains("-- Configuring incomplete, errors occurred!");
+        if (why) *why = noTarget ? BuildFailure::NoTarget : configure ? BuildFailure::Configure : BuildFailure::Step;
         return false;
     }
     return true;
@@ -1293,6 +1305,23 @@ int cmdBuild(const std::vector<std::string>& args) {
     return 0;
 }
 
+// The last line of a `reactx test` that couldn't build: what to do about the
+// failure that happened (the errors themselves are printed above it).
+std::string testBuildHint(BuildFailure why, const Manifest& manifest, const std::string& target) {
+    if (why == BuildFailure::Configure) return "CMake couldn't configure the project (its error is above)";
+    if (why == BuildFailure::Step) return "the tests don't build (the errors are above)";
+    // No <name>_tests: ReactX makes it since v0.18.0, in reactx_add_app(<name> ...).
+    std::string rev = manifest.reactx && !manifest.reactx->path ? manifest.reactx->rev.value_or("") : "";
+    auto version = parseVersion(rev);
+    if (version && *version < *parseVersion("v0.18.0"))
+        return std::format("the project uses ReactX {}, and `reactx test` needs v0.18.0 or newer: run `reactx update`", rev);
+    std::string hint = std::format("the project has no target {}. reactx_add_app({} ...) in CMakeLists.txt makes it from tests/*.cpp: "
+                                   "check that the name there matches \"name\" in reactx.json",
+                                   target, cmakeName(manifest.name));
+    if (!version) hint += ", and that the project's ReactX is v0.18.0 or newer";  // a local folder, a branch, a commit
+    return hint;
+}
+
 // reactx test [name]: builds tests/*.cpp natively (reactx_add_app makes
 // <name>_tests of them, with the app's sources except main.cpp) and runs them;
 // a name runs only the tests whose name contains it.
@@ -1317,8 +1346,8 @@ int cmdTest(const std::vector<std::string>& args) {
              "  #include \"app.hpp\"\n  #include \"reactx/testing.hpp\"\n\n"
              "  RX_TEST(it_says_hello) {\n      rx::testing::Screen s(rx::h(App));\n      CHECK(s.shows(\"Hello\"));\n  }");
     std::string target = cmakeName(manifest.name) + "_tests";
-    if (!build(root, "native", target))
-        fail("test: the tests don't build (a project made before ReactX v0.18.0 needs `reactx update` first)");
+    BuildFailure why{};
+    if (!build(root, "native", target, &why)) fail("test: " + testBuildHint(why, manifest, target));
     std::vector<std::string> command{(root / "build/native" / target).string()};
     if (!filter.empty()) command.push_back(filter);
     return run(command, root);
@@ -1810,7 +1839,7 @@ std::string_view commandHelp(std::string_view command) {
                "      rx::testing::Screen s(rx::h(App));\n"
                "      s.type(\"Ann\");       // into the focused field\n"
                "      s.press(\"Enter\");    // also \"Tab\", \"Ctrl+s\", \"Up\", ...\n"
-               "      s.click(\"Save\");     // the first place showing this text\n"
+               "      s.click(\"Save\");     // the button showing this text\n"
                "      CHECK(s.shows(\"Saved\"));\n"
                "  }\n\n"
                "  name   run only the tests whose name contains it: reactx test saving\n";

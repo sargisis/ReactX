@@ -349,7 +349,7 @@ using namespace rx;
 RX_TEST(saving_a_note) {
     testing::Screen s(h(App));          // 80x24; Screen(h(App), 40, 10) for another size
     CHECK(s.shows("No notes yet"));
-    s.click("New");                     // a mouse click on the first place showing this text
+    s.click("New");                     // a mouse click on the button (or other clickable place) showing this text
     s.type("Milk 🥛");                  // into the focused field
     s.press("Ctrl+s");                  // through useKeyboard, then the focused element: "Enter", "Tab", "Up", "Escape", ...
     CHECK(s.shows("Milk 🥛"));
@@ -357,7 +357,7 @@ RX_TEST(saving_a_note) {
 }
 ```
 
-`s.click(text)` clicks the first place that shows the text, top to bottom: when a title and a button say the same ("Log in"), click the button's own text, `s.click("[ Log in ]")`, or a field's label (it focuses the field). `s.text()` / `s.lines()` give the screen, `s.render(h(App, {...}))` new props, `s.resize(w, h)` (`useWindowSize()` is the screen's size; (v1.0.1+) before, always 80x24), `s.root()` / `s.renderer()` the parts. A failed `CHECK` prints the expression and its line and the test goes on. In a web project `ui::` components show their terminal form there and `mountDom`, `document`, `window` don't exist. Projects made before v0.18.0: `reactx update`, then move the components out of `main.cpp` and add `src/app.cpp` to `SOURCES`.
+`s.click(text)` clicks the first place, top to bottom, that shows the text and reacts to a click (a button, an `onClick`, a text field, a field's label, which focuses the field), and plain text only if there is no such place: when a title and a button say the same ("Log in"), it presses the button (up to v1.9.1 the first text won: click `"[ Log in ]"`). `click("Task")` also matches a "Tasks" tab above: give the whole text. `s.text()` / `s.lines()` give the screen, `s.render(h(App, {...}))` new props, `s.resize(w, h)` (`useWindowSize()` is the screen's size; (v1.0.1+) before, always 80x24), `s.root()` / `s.renderer()` the parts. A failed `CHECK` prints the expression and its line and the test goes on. In a web project `ui::` components show their terminal form there and `mountDom`, `document`, `window` don't exist. Projects made before v0.18.0: `reactx update`, then move the components out of `main.cpp` and add `src/app.cpp` to `SOURCES`.
 
 The tree itself, without a screen:
 

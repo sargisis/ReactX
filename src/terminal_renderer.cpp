@@ -59,6 +59,20 @@ int textWidth(const std::string& text) {
     return w;
 }
 
+// A line cut to `width` columns, with "…" and `end` (a badge's "]") after the cut.
+// Too narrow for a character, "…" and `end`: the line as it is.
+std::string cutText(const std::string& line, int width, std::string_view end) {
+    int room = width - 1 - detail::textCells(end);
+    if (room < 1 || detail::textCells(line) <= width) return line;
+    std::string out;
+    for (const auto& g : detail::utf8Glyphs(line)) {
+        if (g.width > room) break;
+        out += g.text;
+        room -= g.width;
+    }
+    return out + "…" + std::string(end);
+}
+
 // Word wrap to `width` columns (wide characters take two). Lines that fit
 // are kept as they are (including leading spaces); words longer than a line
 // are split between characters.
@@ -806,8 +820,14 @@ void TerminalRenderer::draw(const Layout& layout, NodeHandle h, float originX, f
         auto text = textOf(*n);
         auto lines = wrap ? wrapText(text, contentW) : splitLines(text);
         Rect area = content.intersect(clip);
+        int left = content.left;
+        // cutEnd="]" (badges): a line wider than the room it has ends with "…]", not in the middle.
+        if (auto end = n->isText ? std::string_view{} : std::string_view(prop(n->props, "cutEnd")); !end.empty()) {
+            for (auto& line : lines) line = cutText(line, area.right - area.left, end);
+            left = std::max(left, area.left);  // aligned to the end, the start is what sticks out
+        }
         for (std::size_t i = 0; i < lines.size(); ++i)
-            put(frame, content.left, content.top + static_cast<int>(i), area, lines[i], st);
+            put(frame, left, content.top + static_cast<int>(i), area, lines[i], st);
         return;
     }
     if (n->type == "button") {

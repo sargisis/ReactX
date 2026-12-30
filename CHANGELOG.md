@@ -6,9 +6,9 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- `reactx::charts`: `.ariaLabel` of `bar`, `line` and `pie` sets the text a screen reader says for the chart in the browser. The default text is clearer too: it names the kind of chart, says "no data" for gaps and empty charts, gives the values of a pie next to the shares, and says how many values it left out of a long series.
+- `reactx::dnd`: a click inside an item of `sortable` could reorder the list without any dragging: always when it was a click on an item of an open `ui::menu` that hung over the next card (the menu item didn't get the click either), and when the list changed between the press and the release. A drag now starts when the pointer moves (5 px in the browser, one cell in a terminal), not at the press, and the drop goes to the marked item even if the list changed meanwhile.
 
 ## [1.9.1] — 2026-12-30
 

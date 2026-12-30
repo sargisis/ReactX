@@ -6,6 +6,10 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+
+- Web projects with `web.prerender` in `reactx.json` failed to build with CMake 4.5: "ninja: error: build.ninja: bad $-escape". 1.9.1 fixed this for `<app>_tests` only; `<app>_prerender` had the same problem. After `reactx update`, delete `build/web` once if its build already fails.
+
 ## [1.9.1] — 2026-12-30
 
 Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.

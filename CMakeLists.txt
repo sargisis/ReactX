@@ -395,6 +395,13 @@ if(EMSCRIPTEN)
     "SHELL:--pre-js ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js" "SHELL:-sENVIRONMENT=node")
   set_property(TARGET reactx_ui_web_tests APPEND PROPERTY LINK_DEPENDS ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js)
   add_test(NAME reactx_ui_web_tests COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:reactx_ui_web_tests>)
+
+  add_executable(reactx_charts_web_tests tests/test_charts_web.cpp)
+  target_link_libraries(reactx_charts_web_tests PRIVATE reactx::charts)
+  target_link_options(reactx_charts_web_tests PRIVATE
+    "SHELL:--pre-js ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js" "SHELL:-sENVIRONMENT=node")
+  set_property(TARGET reactx_charts_web_tests APPEND PROPERTY LINK_DEPENDS ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js)
+  add_test(NAME reactx_charts_web_tests COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:reactx_charts_web_tests>)
   endif()  # REACTX_BUILD_TESTS
   return()
 endif()

@@ -6,6 +6,10 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+
+- `reactx::charts`: `.ariaLabel` of `bar`, `line` and `pie` sets the text a screen reader says for the chart in the browser. The default text is clearer too: it names the kind of chart, says "no data" for gaps and empty charts, gives the values of a pie next to the shares, and says how many values it left out of a long series.
+
 ## [1.9.1] — 2026-12-30
 
 Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.

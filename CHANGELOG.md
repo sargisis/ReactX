@@ -6,9 +6,9 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- `reactx test` said "a project made before ReactX v0.18.0 needs `reactx update` first" after every failed build, even for a typo in a test. Now the hint names the real reason: the code doesn't compile, CMake can't configure the project, or the project has no tests target. `reactx update` is suggested only when the project's ReactX really is older than v0.18.0.
+- `reactx::charts`: `.ariaLabel` of `bar`, `line` and `pie` sets the text a screen reader says for the chart in the browser. The default text is clearer too: it names the kind of chart, says "no data" for gaps and empty charts, gives the values of a pie next to the shares, and says how many values it left out of a long series.
 
 ## [1.9.1] — 2026-12-30
 

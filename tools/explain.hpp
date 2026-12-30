@@ -15,6 +15,7 @@ namespace explain {
 
 struct Options {
     std::filesystem::path root;  // the project: errors in its files are the ones shown
+    std::filesystem::path buildDir = {};  // where Ninja ran: to show the line of build.ninja it can't read
     bool russian = false;        // explanations in Russian
     std::size_t maxErrors = 5;
 };

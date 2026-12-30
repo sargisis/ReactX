@@ -229,10 +229,11 @@ void showFailure(const fs::path& root, const std::string& preset, const std::str
     std::ofstream(file, std::ios::binary) << log;
     if (gVerbose) return;  // it has been shown already
     const bool ru = explain::russianLocale();
-    std::string text = explain::report(log, {.root = root, .russian = ru});
+    std::string text = explain::report(log, {.root = root, .buildDir = file.parent_path(), .russian = ru});
     if (text.empty()) {  // nothing recognized: the end of the output, where the reason usually is
         std::vector<std::string_view> lines;
         for (auto part : std::views::split(std::string_view(log), '\n')) lines.emplace_back(part.begin(), part.end());
+        while (!lines.empty() && lines.back().empty()) lines.pop_back();
         std::size_t from = lines.size() > 30 ? lines.size() - 30 : 0;
         for (std::size_t i = from; i < lines.size(); ++i) std::println(stderr, "{}", lines[i]);
     } else {
@@ -1838,7 +1839,7 @@ std::string_view commandHelp(std::string_view command) {
                "      rx::testing::Screen s(rx::h(App));\n"
                "      s.type(\"Ann\");       // into the focused field\n"
                "      s.press(\"Enter\");    // also \"Tab\", \"Ctrl+s\", \"Up\", ...\n"
-               "      s.click(\"Save\");     // the first place showing this text\n"
+               "      s.click(\"Save\");     // the button showing this text\n"
                "      CHECK(s.shows(\"Saved\"));\n"
                "  }\n\n"
                "  name   run only the tests whose name contains it: reactx test saving\n";

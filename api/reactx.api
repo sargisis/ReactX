@@ -1096,6 +1096,9 @@ virtual bool scrollTo(NodeHandle, int ) { return false; }
 }
 == root.hpp
 namespace rx {
+namespace testing {
+class Screen;
+}
 class Root {
 public:
 explicit Root(Renderer& renderer);

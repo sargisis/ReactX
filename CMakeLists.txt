@@ -585,6 +585,11 @@ add_executable(reactx_json_tests tests/test_json.cpp)
 target_link_libraries(reactx_json_tests PRIVATE reactx reactx_reflection)
 add_test(NAME reactx_json_tests COMMAND reactx_json_tests)
 
+# The CLI's reports of build errors, on outputs of real tools.
+add_executable(reactx_explain_tests tests/test_explain.cpp tools/explain.cpp)
+target_link_libraries(reactx_explain_tests PRIVATE reactx)
+add_test(NAME reactx_explain_tests COMMAND reactx_explain_tests)
+
 add_executable(reactx_todo_api_tests tests/test_todo_api.cpp)
 target_link_libraries(reactx_todo_api_tests PRIVATE reactx reactx_net)
 add_test(NAME reactx_todo_api_tests COMMAND reactx_todo_api_tests)

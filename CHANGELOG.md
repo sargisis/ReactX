@@ -6,6 +6,10 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+
+- `reactx build` / `dev` / `test`: when Ninja or CMake failed, the report could be blank lines instead of the reason. A Ninja error ("bad $-escape", a missing file) is now shown with an explanation and the broken part of `build.ninja`, and a CMake message is shown whole, not only up to its first empty line.
+
 ## [1.9.1] — 2026-12-30
 
 Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.

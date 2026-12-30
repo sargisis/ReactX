@@ -249,6 +249,26 @@ const std::vector<Explainer>& rules() {
             return ru ? std::string("Этот объект нельзя копировать (например, HttpServer, Sessions, unique_ptr): передайте его по ссылке (&) или std::move.")
                       : std::string("This object can't be copied (an HttpServer, Sessions, a unique_ptr): pass it by reference (&) or std::move it.");
         },
+        // Ninja can't read the build file CMake wrote.
+        [](const std::string& m, bool ru) -> std::optional<std::string> {
+            static const std::regex broken(R"(ninja: error: \S*\.ninja:\d+: )");
+            if (!std::regex_search(m, broken)) return std::nullopt;
+            return ru ? std::string("CMake записал файл сборки, который Ninja не может прочитать: чаще всего в CMakeLists.txt лишний $ или "
+                                    "$<…>, либо ReactX старее, чем CMake (reactx update). Исправьте это, удалите папку сборки (build/native "
+                                    "или build/web) и соберите снова.")
+                      : std::string("CMake wrote a build file Ninja can't read: most often a stray $ or $<...> in CMakeLists.txt, or a "
+                                    "ReactX older than this CMake (reactx update). Fix that, delete the build folder (build/native or "
+                                    "build/web) and build again.");
+        },
+        // A file the build needs isn't there.
+        [](const std::string& m, bool ru) -> std::optional<std::string> {
+            static const std::regex missing(R"(ninja: error: '(.+?)', needed by '.+?', missing and no known rule to make it)");
+            std::smatch s;
+            if (!std::regex_search(m, s, missing)) return std::nullopt;
+            return ru ? std::format("Сборке нужен файл {}, а его нет: он удалён, переименован или в CMakeLists.txt опечатка в имени.", s[1].str())
+                      : std::format("The build needs the file {}, which doesn't exist: it was deleted or renamed, or its name in "
+                                    "CMakeLists.txt has a typo.", s[1].str());
+        },
         // A function called with arguments it doesn't take.
         [](const std::string& m, bool ru) -> std::optional<std::string> {
             static const std::regex call(R"(no matching (?:function|constructor) for (?:call to|initialization of) '([\w:]+))");
@@ -270,8 +290,19 @@ struct Parsed {
     std::vector<Diag> errors;      // in the project's files, first ones first
     std::vector<std::string> linker;  // undefined references
     std::vector<std::string> cmake;   // CMake Error blocks
+    std::vector<std::string> ninja;   // "ninja: error: ..." with the lines of context under it
     std::size_t lines = 0;
 };
+
+constexpr std::string_view kNinjaError = "ninja: error: ";
+
+// A finished CMake Error block. When the error is CMake running Ninja ("Running
+// <a long command> failed with: ninja: error: ..."), Ninja's words are the reason.
+void addCmakeBlock(Parsed& p, std::string block) {
+    block.erase(block.find_last_not_of(" \n") + 1);
+    if (auto at = block.find(kNinjaError); at != std::string::npos) p.ninja.push_back(block.substr(at));
+    else p.cmake.push_back(std::move(block));
+}
 
 Parsed parse(std::string_view output, const fs::path& root) {
     static const std::regex diag(R"(^(.+?):(\d+):(?:(\d+):)? (?:fatal )?error: (.*)$)");
@@ -280,6 +311,7 @@ Parsed parse(std::string_view output, const fs::path& root) {
     std::optional<Diag> pendingDep;  // an error in a header; the "required from here" note names the user's line
     std::string cmakeBlock;
     bool inCmake = false;
+    bool inNinja = false;  // the last line was a Ninja error or its context
     std::size_t start = 0;
     while (start <= output.size()) {
         auto end = output.find('\n', start);
@@ -288,13 +320,33 @@ Parsed parse(std::string_view output, const fs::path& root) {
         start = end + 1;
         ++p.lines;
         if (inCmake) {
-            if (line.empty() || line.starts_with("-- ") || line.starts_with("CMake ")) {
-                p.cmake.push_back(cmakeBlock);
+            // Paragraphs of one message have empty lines between them; after an
+            // empty line only an indented line (or the call stack) still belongs to it.
+            const bool paragraphEnd = cmakeBlock.ends_with('\n');
+            if (line.empty()) {
+                if (!paragraphEnd) cmakeBlock += '\n';
+                continue;
+            }
+            if (line.starts_with("-- ") || line.starts_with("CMake ") ||
+                (paragraphEnd && !line.starts_with(' ') && !line.starts_with("Call Stack"))) {
+                addCmakeBlock(p, std::move(cmakeBlock));
                 inCmake = false;
             } else {
                 cmakeBlock += "\n" + line;
                 continue;
             }
+        }
+        if (inNinja && line.starts_with(' ')) {  // the line of build.ninja and "^ near here"
+            p.ninja.back() += "\n" + line;
+            continue;
+        }
+        inNinja = false;
+        if (line.starts_with(kNinjaError)) {
+            // "rebuilding 'build.ninja': subcommand failed": CMake failed and said why itself.
+            if (line.find("rebuilding '") != std::string::npos) continue;
+            p.ninja.push_back(line);
+            inNinja = true;
+            continue;
         }
         if (line.starts_with("CMake Error")) {
             inCmake = true;
@@ -325,8 +377,23 @@ Parsed parse(std::string_view output, const fs::path& root) {
             pendingDep.reset();
         }
     }
-    if (inCmake) p.cmake.push_back(cmakeBlock);
+    if (inCmake) addCmakeBlock(p, std::move(cmakeBlock));
     return p;
+}
+
+// Ninja shows the line it can't read only when the mistake is near its start:
+// otherwise take the part around it from the file. "": nothing to show.
+std::string brokenNinjaLine(const std::string& error, const Options& o) {
+    static const std::regex escape(R"(^ninja: error: (\S+):(\d+): bad \$-escape[^\n]*$)");
+    static const std::regex bad(R"(\$(?![\w${ :^-]|$))");
+    std::smatch m;
+    if (o.buildDir.empty() || !std::regex_match(error, m, escape)) return {};
+    std::string line = sourceLine(m[1].str(), o.buildDir, std::stoi(m[2].str()));
+    for (auto at = line.find("$$"); at != std::string::npos; at = line.find("$$", at + 2)) line.replace(at, 2, "  ");
+    std::smatch at;
+    if (!std::regex_search(line, at, bad)) return {};
+    std::string part = line.substr(static_cast<std::size_t>(at.position()), 100);
+    return part.substr(0, part.find(' '));
 }
 
 std::string explanation(const std::string& message, bool ru) {
@@ -396,13 +463,22 @@ std::string report(std::string_view output, const Options& o) {
                       : "  → There is no target " + *lib + ": it comes with ReactX 1.2+ (reactx update); server ones (api, auth, config) only in native builds.\n";
     }
 
+    // Ninja: the build file is broken or a file is missing; nothing was compiled.
+    std::set<std::string> ninjaSaid;
+    for (const auto& n : p.ninja) {
+        if (!ninjaSaid.insert(n).second) continue;
+        out += "\n  " + n + "\n";
+        if (std::string part = brokenNinjaLine(n, o); !part.empty()) out += (ru ? "  Вот это место: " : "  The place: ") + part + "\n";
+        if (std::string text = explanation(n, ru); !text.empty()) out += "  → " + text + "\n";
+    }
+
     if (out.empty()) return {};
     // Russian plural forms: 1 ошибка, 3 ошибки, 5 ошибок.
     auto ruForm = [](std::size_t n, const char* one, const char* few, const char* many) {
         const std::size_t d = n % 10, h = n % 100;
         return d == 1 && h != 11 ? one : (d >= 2 && d <= 4 && (h < 12 || h > 14)) ? few : many;
     };
-    const std::size_t count = shown.size() + hidden + (p.linker.empty() ? 0 : 1) + p.cmake.size();
+    const std::size_t count = shown.size() + hidden + (p.linker.empty() ? 0 : 1) + p.cmake.size() + ninjaSaid.size();
     std::string head = ru ? std::format("✗ Сборка не прошла: {} {} (компилятор напечатал {} {} — они в логе).\n", count,
                                         ruForm(count, "ошибка", "ошибки", "ошибок"), p.lines, ruForm(p.lines, "строку", "строки", "строк"))
                           : std::format("✗ The build failed: {} error{} (the compiler printed {} lines — they are in the log).\n", count,

@@ -257,9 +257,10 @@ std::expected<std::string, std::string> Collection::insert(json::Value doc) {
     if (!doc.isObject()) return std::unexpected("db: a document must be a JSON object");
     std::lock_guard lock(state_->mutex);
     Coll& c = state_->colls[name_];
-    std::string id = doc["id"].isString() ? doc["id"].asString()
+    std::string id = doc["id"].isString()   ? doc["id"].asString()
                      : doc["id"].isNumber() ? std::to_string(doc["id"].asInt())
-                                            : std::to_string(c.nextId);
+                                            : "";
+    if (id.empty()) id = std::to_string(c.nextId);  // no "id", or "id": "" (a form for a new document)
     if (c.docs.contains(id)) return std::unexpected("db: " + name_ + " already has id " + id);
     doc["id"] = id;
     auto done = state_->commit(json::Array{json::object({{"c", name_}, {"op", "put"}, {"id", id}, {"doc", std::move(doc)}})});

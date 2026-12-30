@@ -8,7 +8,7 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ### Fixed
 
-- `testing::Screen::click("Sign in")` pressed the first text on the screen that matched, such as the card's title above the button, and the test went on without a click. Now it clicks the first match that reacts to a click (a button, an `onClick`, a text field); plain text only if there is no such match.
+- `reactx::db`: `insert` of a document with `"id": ""` gives it the next free number, as without an `"id"`. Before, it was stored under the id `""`, and the second such insert failed with "already has id".
 
 ## [1.9.1] — 2026-12-30
 

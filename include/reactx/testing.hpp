@@ -48,8 +48,10 @@ public:
     void press(std::string_view key);
     // Text into the focused field, one character at a time.
     void type(std::string_view text);
-    // A mouse click on the first place that shows `label` (a button's label, a
-    // list item); false if the screen doesn't show it.
+    // A mouse click on `label` (a button's label, a list item): on the first
+    // place showing it that reacts to a click (a button, an onClick, a text
+    // field), so not on a title with the same text; if none does, on the first
+    // place showing it. False if the screen doesn't show it.
     bool click(std::string_view label);
 
     // Runs timers that are due (useTimeout, useDebounce, useInterval; after

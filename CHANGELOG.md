@@ -6,6 +6,10 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+
+- `reactx::dnd`: a click inside an item of `sortable` could reorder the list without any dragging: always when it was a click on an item of an open `ui::menu` that hung over the next card (the menu item didn't get the click either), and when the list changed between the press and the release. A drag now starts when the pointer moves (5 px in the browser, one cell in a terminal), not at the press, and the drop goes to the marked item even if the list changed meanwhile.
+
 ## [1.9.1] — 2026-12-30
 
 Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.

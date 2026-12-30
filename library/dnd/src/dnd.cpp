@@ -1,9 +1,11 @@
 // reactx::dnd: the same pointer events in both backends (as in the kanban
-// example): an item's onPointerDown lifts it, onMouseEnter marks where it would
-// land, the list's onPointerUp drops it; leaving the list cancels.
+// example): an item's onPointerDown and then a move of the pointer lift it,
+// onMouseEnter marks where it would land, the list's onPointerUp drops it;
+// leaving the list cancels.
 #include "rx/dnd.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 
@@ -19,6 +21,7 @@ namespace {
 
 #ifdef __EMSCRIPTEN__
 constexpr const char* kBox = "div";
+constexpr double kDragDistance = 5;  // pixels
 constexpr const char* kCss = R"css(
 .rx-dnd { display: flex; flex-direction: column; }
 .rx-dnd-item { cursor: grab; user-select: none; border-radius: 8px; outline-offset: 2px; position: relative; }
@@ -49,25 +52,42 @@ void ensureStyles() {
 }
 #else
 constexpr const char* kBox = "box";
+constexpr double kDragDistance = 1;  // cells
 #endif
+
+// A press on an item that isn't a drag yet. It becomes one when the pointer
+// itself moves: during a click the item under a pointer that stays in place can
+// change too (the list got a new order; lifting an item puts a menu that hangs
+// out of it under the next item), and that must not reorder anything.
+struct Press {
+    std::string id{};  // "" = none
+    double x = 0, y = 0;
+};
 
 Element Sortable(const SortableProps& p) {
     auto [dragging, setDragging] = useState(std::string());  // the lifted id, "" = none
-    auto [over, setOver] = useState(-1);                     // the index under the pointer
+    auto [overId, setOver] = useState(std::string());        // the id under the pointer
+    auto& press = useRef<Press>();
 #ifdef __EMSCRIPTEN__
     ensureStyles();
 #endif
-    const int from = [&] {
-        auto it = std::ranges::find(p.ids, dragging);
+    auto indexOf = [&p](const std::string& id) {
+        auto it = std::ranges::find(p.ids, id);
         return it == p.ids.end() ? -1 : static_cast<int>(it - p.ids.begin());
-    }();
+    };
+    const int from = indexOf(dragging);
+    const int over = indexOf(overId);
     auto onChange = p.onChange;
     auto ids = p.ids;
-    auto drop = [ids, from, over, onChange, setDragging, setOver] {
+    auto cancel = [&press, setDragging, setOver] {
+        press = {};
+        setDragging(std::string());
+        setOver(std::string());
+    };
+    auto drop = [ids, from, over, onChange, cancel] {
         if (from >= 0 && over >= 0 && over != from && onChange)
             onChange(moved(ids, static_cast<std::size_t>(from), static_cast<std::size_t>(over)));
-        setDragging(std::string());
-        setOver(-1);
+        cancel();
     };
 
     std::vector<Element> items;
@@ -78,12 +98,12 @@ Element Sortable(const SortableProps& p) {
         const bool target = from >= 0 && index == over && over != from;
         Element content = p.item ? p.item(id, lifted) : Element(id);
         Element e = h(kBox, {
-                {"onPointerDown", [setDragging, setOver, id, index](const PointerEvent& ev) {
+                {"onPointerDown", [&press, setOver, id](const PointerEvent& ev) {
                      if (ev.button != 0) return;
-                     setDragging(id);
-                     setOver(index);
+                     press = {.id = id, .x = ev.x, .y = ev.y};
+                     setOver(id);
                  }},
-                {"onMouseEnter", [setOver, index] { setOver(index); }},
+                {"onMouseEnter", [setOver, id] { setOver(id); }},
                 {"onKey", [ids, index, onChange](const KeyEvent& k) {
                      if (!k.alt || !onChange) return;
                      if (k.key == "Up" && index > 0) onChange(moved(ids, static_cast<std::size_t>(index), static_cast<std::size_t>(index - 1)));
@@ -114,11 +134,13 @@ Element Sortable(const SortableProps& p) {
     }
 
     Element list = h(kBox, {
-            {"onPointerUp", [drop](const PointerEvent&) { drop(); }},
-            {"onMouseLeave", [setDragging, setOver] {
-                 setDragging(std::string());
-                 setOver(-1);
+            {"onPointerMove", [&press, setDragging](const PointerEvent& ev) {
+                 if (press.id.empty() || std::hypot(ev.x - press.x, ev.y - press.y) < kDragDistance) return;
+                 setDragging(press.id);
+                 press = {};
              }},
+            {"onPointerUp", [drop](const PointerEvent&) { drop(); }},
+            {"onMouseLeave", cancel},
         },
         std::move(items));
 #ifdef __EMSCRIPTEN__

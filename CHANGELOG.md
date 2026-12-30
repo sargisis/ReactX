@@ -8,7 +8,7 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ### Fixed
 
-- `reactx build` / `dev` / `test`: when Ninja or CMake failed, the report could be blank lines instead of the reason. A Ninja error ("bad $-escape", a missing file) is now shown with an explanation and the broken part of `build.ninja`, and a CMake message is shown whole, not only up to its first empty line.
+- In a terminal, a `ui::badge` wider than its `ui::table` column lost its closing bracket (`[In progress`). Now it is cut with "…" and keeps it: `[In progre…]`. The brackets take 2 cells of the column's `.width`.
 
 ## [1.9.1] — 2026-12-30
 

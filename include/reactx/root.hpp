@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "reactx/element.hpp"
 #include "reactx/renderer.hpp"
@@ -10,6 +11,9 @@ namespace rx {
 
 namespace detail {
 class Reconciler;
+}
+namespace testing {
+class Screen;
 }
 
 // Entry point: mounts an element tree into a renderer and keeps it updated.
@@ -37,6 +41,10 @@ public:
     bool dispatch(NodeHandle node, const std::string& event, const EventData& data = {});
 
 private:
+    friend class testing::Screen;  // finds what a click on a label would press
+    // The node has a handler for the event (not an empty one); calls nothing.
+    bool handles(NodeHandle node, std::string_view event) const;
+
     std::unique_ptr<detail::Reconciler> impl_;
 };
 

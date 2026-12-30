@@ -3,8 +3,10 @@
 // it is linked only when the tests don't bring their own.
 #include "reactx/testing.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <iostream>
+#include <optional>
 #include <thread>
 #include <utility>
 
@@ -12,8 +14,22 @@
 
 namespace rx::testing {
 
+namespace {
+// Lets Screen read the tree the terminal draws.
+struct TestRenderer final : TerminalRenderer {
+    NodeHandle parentOf(NodeHandle h) const {
+        const Node* n = findNode(h);
+        return n ? n->parent : 0;
+    }
+    bool isControl(NodeHandle h) const {
+        const Node* n = findNode(h);
+        return n && !n->isText && (n->type == "button" || n->type == "input" || n->type == "textarea");
+    }
+};
+}  // namespace
+
 Screen::Screen(Element app, int width, int height)
-    : renderer_(std::make_unique<TerminalRenderer>()), root_(std::make_unique<Root>(*renderer_)) {
+    : renderer_(std::make_unique<TestRenderer>()), root_(std::make_unique<Root>(*renderer_)) {
     renderer_->setSize(width, height);
     detail::notifyResize({width, height});  // useWindowSize sees this screen
     root_->render(std::move(app));
@@ -49,19 +65,42 @@ void Screen::type(std::string_view text) {
 }
 
 bool Screen::click(std::string_view label) {
-    auto rows = lines();
-    for (std::size_t y = 0; y < rows.size(); ++y) {
-        auto at = rows[y].find(label);
-        if (at == std::string::npos) continue;
-        // The middle of the label, in terminal columns (wide characters take two).
-        int x = detail::textCells(std::string_view(rows[y]).substr(0, at)) + detail::textCells(label) / 2;
-        int row = static_cast<int>(y);
-        renderer_->handleMouse(*root_, MouseInput{.action = MouseInput::Action::Down, .x = x, .y = row});
-        renderer_->handleMouse(*root_, MouseInput{.action = MouseInput::Action::Up, .x = x, .y = row});
-        root_->flush();
-        return true;
-    }
-    return false;
+    // Does a click at this cell do something: a button, a text field, or a
+    // node with a press handler there or around it?
+    auto reacts = [&](int x, int y) {
+        const auto& tree = static_cast<const TestRenderer&>(*renderer_);
+        for (NodeHandle h = renderer_->nodeAt(x, y); h; h = tree.parentOf(h)) {
+            if (tree.isControl(h)) return true;
+            for (std::string_view event : {"onClick", "onPointerDown", "onPointerUp"})
+                if (root_->handles(h, event)) return true;
+        }
+        return false;
+    };
+    auto find = [&]() -> std::optional<std::pair<int, int>> {
+        std::optional<std::pair<int, int>> plain;  // the first place, whatever it is
+        auto rows = lines();
+        for (std::size_t y = 0; y < rows.size(); ++y) {
+            std::string_view row = rows[y];
+            for (auto at = row.find(label); at != std::string_view::npos;
+                 at = row.find(label, at + std::max<std::size_t>(label.size(), 1))) {
+                // The middle of the label, in terminal columns (wide characters take two).
+                std::pair cell{detail::textCells(row.substr(0, at)) + detail::textCells(label) / 2, static_cast<int>(y)};
+                // A disabled ui::button is plain text, "[ Save ]": still the
+                // button meant, and the click does nothing, as for a user.
+                bool button = row.substr(0, at).ends_with("[ ") && row.substr(at + label.size()).starts_with(" ]");
+                if (button || reacts(cell.first, cell.second)) return cell;
+                if (!plain) plain = cell;
+            }
+        }
+        return plain;
+    };
+    auto target = find();
+    if (!target) return false;
+    auto [x, y] = *target;
+    renderer_->handleMouse(*root_, MouseInput{.action = MouseInput::Action::Down, .x = x, .y = y});
+    renderer_->handleMouse(*root_, MouseInput{.action = MouseInput::Action::Up, .x = x, .y = y});
+    root_->flush();
+    return true;
 }
 
 void Screen::settle(std::chrono::milliseconds wait) {

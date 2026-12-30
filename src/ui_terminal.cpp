@@ -408,9 +408,9 @@ Element Badge(const Props& p) {
     const Theme& t = useTheme();
     std::string text = p.get<std::string>("text");
     std::string v = p.get<std::string>("variant", "default");
-    if (v == "default") return h("text", {{"color", t.muted}, {"wrap", false}, {"flexShrink", 0}}, {"[" + text + "]"});
+    if (v == "default") return h("text", {{"color", t.muted}, {"wrap", false}, {"flexShrink", 0}, {"cutEnd", "]"}}, {"[" + text + "]"});
     const std::string& color = v == "primary" ? t.accent : v == "danger" ? t.danger : v == "success" ? t.success : t.warning;
-    return h("text", {{"color", "black"}, {"bg", color}, {"bold", true}, {"wrap", false}, {"flexShrink", 0}}, {" " + text + " "});
+    return h("text", {{"color", "black"}, {"bg", color}, {"bold", true}, {"wrap", false}, {"flexShrink", 0}, {"cutEnd", " "}}, {" " + text + " "});
 }
 
 // The list opens under the button, in the flow (a terminal has no layer to put

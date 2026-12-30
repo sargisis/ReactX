@@ -2,7 +2,7 @@
 
 > ReactX is a React-like UI framework in modern C++: function components, hooks, a reconciler and keyed lists. The same component code renders in a terminal (ANSI + Flexbox on Yoga) and in the browser (WebAssembly + DOM, via Emscripten). It also has a router, `useFetch`, its own JSON library and an HTTP server, all in C++. Projects are created and built with the `reactx` CLI.
 
-Native (terminal) builds need GCC 16+ (the C++26 standard library); browser builds need only Emscripten 6+, CMake and Ninja, no GCC 16 (`reactx new` makes a browser project; `reactx dev` / `reactx build` build it with Emscripten). Code that also builds for the browser may only use what Emscripten's libc++ has (no reflection, `std::generator`, `<stacktrace>`). Docs: https://sargisis.github.io/ReactX/docs. Source: https://github.com/sargisis/ReactX.
+Native (terminal) builds need GCC 15+ (GCC 16+ for reflection, `reactx::reflection`); browser builds need only Emscripten 6+, CMake and Ninja, no GCC (`reactx new` makes a browser project; `reactx dev` / `reactx build` build it with Emscripten). Code that also builds for the browser may only use what Emscripten's libc++ has (no reflection, `std::generator`, `<stacktrace>`). Docs: https://sargisis.github.io/ReactX/docs. Source: https://github.com/sargisis/ReactX.
 
 ## Which version has what
 

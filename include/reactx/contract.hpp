@@ -57,7 +57,9 @@ namespace rx::detail {
 
 }  // namespace rx::detail
 
-#if defined(__cpp_contracts)
+// C++26 contracts (P2900, __cpp_contracts 202502): GCC 16+. GCC 15's
+// -fcontracts is the older experimental design (201906), without contract_assert.
+#if defined(__cpp_contracts) && __cpp_contracts >= 202502L
 #define REACTX_PRE(...) contract_assert(__VA_ARGS__)
 #else
 #define REACTX_PRE(...) \

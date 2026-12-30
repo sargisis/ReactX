@@ -5,8 +5,19 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <version>
 
 #include "reactx/element.hpp"
+
+// The predefined tags (tag::div, ...) are constexpr where std::flat_map is
+// (C++26, __cpp_lib_constexpr_flat_map: GCC 16+, libc++ 22+): a TagBuilder
+// holds Props, which keep their values in a std::flat_map. Older libraries
+// (GCC 15) get them as ordinary const variables; code reads them the same way.
+#if defined(__cpp_lib_constexpr_flat_map)
+#define REACTX_DSL_TAG inline constexpr
+#else
+#define REACTX_DSL_TAG inline const
+#endif
 
 namespace rx::dsl {
 
@@ -117,33 +128,33 @@ constexpr TagBuilder operator""_tag(const char* str, std::size_t len) {
 
 // Common web & terminal tags predefined for convenience
 namespace tag {
-inline constexpr TagBuilder div{"div"};
-inline constexpr TagBuilder span{"span"};
-inline constexpr TagBuilder p{"p"};
-inline constexpr TagBuilder h1{"h1"};
-inline constexpr TagBuilder h2{"h2"};
-inline constexpr TagBuilder h3{"h3"};
-inline constexpr TagBuilder button{"button"};
-inline constexpr TagBuilder input{"input"};
-inline constexpr TagBuilder a{"a"};
-inline constexpr TagBuilder ul{"ul"};
-inline constexpr TagBuilder li{"li"};
-inline constexpr TagBuilder header{"header"};
-inline constexpr TagBuilder footer{"footer"};
-inline constexpr TagBuilder nav{"nav"};
-inline constexpr TagBuilder section{"section"};
-inline constexpr TagBuilder article{"article"};
-inline constexpr TagBuilder aside{"aside"};
-inline constexpr TagBuilder main{"main"};
-inline constexpr TagBuilder code{"code"};
-inline constexpr TagBuilder pre{"pre"};
-inline constexpr TagBuilder small{"small"};
-inline constexpr TagBuilder b{"b"};
-inline constexpr TagBuilder em{"em"};
+REACTX_DSL_TAG TagBuilder div{"div"};
+REACTX_DSL_TAG TagBuilder span{"span"};
+REACTX_DSL_TAG TagBuilder p{"p"};
+REACTX_DSL_TAG TagBuilder h1{"h1"};
+REACTX_DSL_TAG TagBuilder h2{"h2"};
+REACTX_DSL_TAG TagBuilder h3{"h3"};
+REACTX_DSL_TAG TagBuilder button{"button"};
+REACTX_DSL_TAG TagBuilder input{"input"};
+REACTX_DSL_TAG TagBuilder a{"a"};
+REACTX_DSL_TAG TagBuilder ul{"ul"};
+REACTX_DSL_TAG TagBuilder li{"li"};
+REACTX_DSL_TAG TagBuilder header{"header"};
+REACTX_DSL_TAG TagBuilder footer{"footer"};
+REACTX_DSL_TAG TagBuilder nav{"nav"};
+REACTX_DSL_TAG TagBuilder section{"section"};
+REACTX_DSL_TAG TagBuilder article{"article"};
+REACTX_DSL_TAG TagBuilder aside{"aside"};
+REACTX_DSL_TAG TagBuilder main{"main"};
+REACTX_DSL_TAG TagBuilder code{"code"};
+REACTX_DSL_TAG TagBuilder pre{"pre"};
+REACTX_DSL_TAG TagBuilder small{"small"};
+REACTX_DSL_TAG TagBuilder b{"b"};
+REACTX_DSL_TAG TagBuilder em{"em"};
 
 // Terminal tags
-inline constexpr TagBuilder box{"box"};
-inline constexpr TagBuilder text{"text"};
+REACTX_DSL_TAG TagBuilder box{"box"};
+REACTX_DSL_TAG TagBuilder text{"text"};
 }  // namespace tag
 
 }  // namespace rx::dsl

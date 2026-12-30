@@ -94,10 +94,10 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -R reactx_cli_e2e_tests
 
-  # The same code with Clang (and GCC 16's standard library, which ReactX needs
-  # natively): keeps ReactX from depending on GCC itself. The CLI is left out
-  # (it reads reactx.json with C++26 reflection, which Clang doesn't have), and
-  # so is the module (CMake would need clang-scan-deps).
+  # The same code with Clang (and GCC 16's standard library): keeps ReactX from
+  # depending on GCC itself. The CLI is left out (it reads reactx.json with C++26
+  # reflection, which Clang doesn't have), and so is the module (CMake would
+  # need clang-scan-deps).
   clang:
     name: Native build and tests (Clang, libstdc++ 16)
     runs-on: ubuntu-24.04
@@ -135,42 +135,34 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -LE "slow|fuzz"
 
-  # What keeps ReactX from building with GCC 15 (the first GCC with std::flat_map;
-  # GCC 14 stops there): every source file compiled on its own, the errors listed
-  # in the job summary. Only a report for now, so it never turns the run red.
-  gcc15-report:
-    name: GCC 15 compatibility report
+  # GCC 15, the oldest GCC ReactX supports (the first with std::flat_map): the
+  # library, the libraries in library/ and their tests. Left out: the reactx CLI
+  # (C++26 reflection, GCC 16+; CMake skips it by itself) and the module.
+  gcc15:
+    name: Native build and tests (GCC 15)
     runs-on: ubuntu-24.04
     container: gcc:15
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - name: Compile each file with GCC 15
-        shell: bash  # the container's default is sh
+      - name: Install tools
         run: |
+          apt-get update && apt-get install -y --no-install-recommends cmake ninja-build ccache
           g++ --version | head -1
-          mkdir -p gen/reactx deps
-          v=$(grep -oP 'project\(ReactX VERSION \K[0-9.]+' CMakeLists.txt); IFS=. read -r ma mi pa <<< "$v"
-          sed -e "s/@PROJECT_VERSION@/$v/" -e "s/@PROJECT_VERSION_MAJOR@/$ma/" -e "s/@PROJECT_VERSION_MINOR@/$mi/" \
-              -e "s/@PROJECT_VERSION_PATCH@/$pa/" cmake/version.hpp.in > gen/reactx/version.hpp
-          wget -qO- https://github.com/facebook/yoga/archive/refs/tags/v3.2.1.tar.gz | tar xz -C deps
-          incs="-Iinclude -Igen -Ideps/yoga-3.2.1 $(printf -- '-I%s ' library/*/include)"
-          ok=0; bad=0; : > errors.txt; : > failed.txt
-          # Left out: browser-only files (need Emscripten), the CLI (needs reflection,
-          # GCC 16+) and its test (needs paths from CMake).
-          skip='^(src/(dom|prerender|ui_web)\.cpp|tools/reactx\.cpp|tests/test_(dom.*|web.*|ui_web|module|cli)\.cpp)$'
-          for f in src/*.cpp library/*/src/*.cpp tools/*.cpp tests/*.cpp library/*/tests/*.cpp; do
-            [[ "$f" =~ $skip ]] && continue
-            if g++ -std=c++2c -fsyntax-only $incs "$f" 2> err.txt; then ok=$((ok+1)); else
-              bad=$((bad+1)); echo "$f" >> failed.txt; { grep -E "error" err.txt || true; } | sed -E 's/^[^ ]*: (fatal )?error: //' >> errors.txt; fi
-          done
-          {
-            echo "## GCC 15: $ok files compile, $bad don't"
-            echo; echo "### Files"; echo; sed 's/^/- /' failed.txt
-            echo; echo "### Most common errors"; echo; echo '```'
-            sort errors.txt | uniq -c | sort -rn | head -40 || true
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"; echo "CCACHE_MAXSIZE=500M" >> "$GITHUB_ENV"; echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-gcc15-${{ github.sha }}
+          restore-keys: ccache-gcc15-
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG=-g1
+          "-DCMAKE_CXX_FLAGS=-Wall -Wextra -Wpedantic -Werror" -DREACTX_MODULES=OFF
+      - name: Build
+        run: cmake --build build -j && ccache -s
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -LE "slow|fuzz"
 
   # Memory errors, leaks and undefined behaviour stop the run on the first
   # finding: -fno-sanitize-recover makes UBSan fatal (by default it only

@@ -95,7 +95,7 @@ It downloads the prebuilt `reactx` into `~/.local/bin`, then `reactx install` do
   ```
   Inside, run `reactx dev --host 0.0.0.0`. Projects made by `reactx new` open in VS Code "Reopen in Container" and in GitHub Codespaces (`.devcontainer/`).
 
-- **From source** (GCC 16+, CMake 3.28+, Ninja):
+- **From source** (GCC 15+, CMake 3.28+, Ninja; the `reactx` CLI needs GCC 16+):
   ```sh
   git clone https://github.com/sargisis/ReactX.git && cd ReactX
   cmake --preset release -DCMAKE_CXX_COMPILER=g++-16 && cmake --build --preset release
@@ -514,7 +514,7 @@ Or in `reactx.json`: `"web": {"base": "/", "proxy": {"/api": "http://127.0.0.1:5
 <details>
 <summary><b>C++ standard and safety</b></summary>
 
-**The rule:** use everything the standard library already has, and write no stand-ins for what it doesn't. Native builds need **GCC 16**; browser builds use Emscripten 6 (libc++), which has no C++26 library yet, so shared code uses only what both have.
+**The rule:** use everything the standard library already has, and write no stand-ins for what it doesn't. Native builds need **GCC 15** or newer (the `reactx` CLI and reflection: GCC 16); browser builds use Emscripten 6 (libc++), which has no C++26 library yet, so shared code uses only what both have.
 
 | Where | What we use |
 |---|---|
@@ -643,12 +643,11 @@ AGENTS.md         rules and checks for anyone changing ReactX itself
 
 - Numbers like `size_t` in props need an explicit cast to `int64_t`.
 - In tests, after `setState` outside `dispatch`, call `root.flush()` yourself (the browser and `TerminalApp` do it on their own).
-- Terminal: every character counts as 1 column (emoji and CJK can shift a line); the `input` cursor is always at the end; scrolling is vertical only (`overflow: "scroll"`), what doesn't fit elsewhere is cut off; POSIX only (Linux/macOS).
+- Terminal: scrolling is vertical only (`overflow: "scroll"`), what doesn't fit elsewhere is cut off; POSIX only (Linux/macOS).
 - `rx::ui`: switching tabs with arrows and "select on focus" aren't done yet.
 - Browser: `import reactx;` is off in the web build; no wheel or double-click events yet; `onScroll` only on a scrolling element; `renderToString` has no hydration (the app replaces the prerendered HTML).
-- `useFetch` / `fetch` in the terminal build: `http://` with a full URL only (`http://127.0.0.1:8090/api/todos`), no HTTPS. WebSockets and Server-Sent Events are not supported yet; a cancelled request in the terminal build finishes on its own thread (its answer is dropped).
-- Reflection (`json::to` / `from`) works in native builds only.
-- The terminal layout is recomputed fully on every re-render.
+- `useFetch` / `fetch` in the terminal build: `http://` with a full URL only (`http://127.0.0.1:8090/api/todos`), no HTTPS. Server-Sent Events are not supported yet (WebSockets are: `useWebSocket`); a cancelled request in the terminal build finishes on its own thread (its answer is dropped).
+- Reflection (`json::to` / `from`) works in native builds only, with GCC 16; so does the `reactx` CLI (it is built with reflection). With GCC 15 everything else builds.
 - `memo` doesn't compare children; hooks can't be called in a loop with a varying number of iterations (like in React) — list items need their own component.
 
 </details>

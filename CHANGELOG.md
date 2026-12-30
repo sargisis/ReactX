@@ -6,7 +6,13 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Changed
+
+- ReactX builds with **GCC 15** (before: GCC 16+). Everything builds and its tests pass, with `-Werror`; only the `reactx` CLI still needs GCC 16 (C++26 reflection), and CMake leaves it out with an older compiler. Newer library parts are used where the library has them: the predefined `tag::div`, ... are `constexpr` with a constexpr `std::flat_map` (GCC 16) and `const` before; `REACTX_PRE` is a `contract_assert` only with C++26 contracts (GCC 15's `-fcontracts` is the older design); the terminal asks POSIX `nl_langinfo` whether the locale is UTF-8 where `std::text_encoding::environment()` doesn't link. CI builds and tests with GCC 15 on every push. `reactx install --check` accepts GCC 15.
+
 ### Fixed
+
+- README: the "Current limitations" list no longer names what is done (wide characters and the cursor in the terminal, WebSockets, re-laying out only what changed).
 
 - `reactx::jobs`: `Queue::every` crashed when ReactX was built with Clang (it read the job's period after moving the job away; GCC happened to evaluate the arguments in the other order).
 - ReactX builds with Clang 23 (with libstdc++ 16), and its tests pass: `TextRenderer` no longer uses a dynamic `std::format` width that Clang can't check there, and the module test compiles under Clang. Only the `reactx` CLI still needs GCC 16 (it reads `reactx.json` with C++26 reflection).

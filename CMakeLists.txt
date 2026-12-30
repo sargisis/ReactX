@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20...3.31)
 # MAJOR.MINOR.PATCH; release tags are vMAJOR.MINOR.PATCH, see CHANGELOG.md).
 project(ReactX VERSION 1.8.0 LANGUAGES CXX)
 
-# C++26: GCC 16+ natively, Emscripten 6+ for the web. We use the parts of
+# C++26: GCC 15+ natively (GCC 16+ for the reactx CLI), Emscripten 6+ for the web. We use the parts of
 # C++23/C++26 each standard library ships, and nothing it doesn't
 # (see README: "Стандарт C++").
 set(CMAKE_CXX_STANDARD 26)
@@ -112,23 +112,28 @@ add_library(reactx_std INTERFACE)
 if(REACTX_HARDENING)  # libstdc++ (GCC) and libc++ (Clang)
   target_compile_definitions(reactx_std INTERFACE _GLIBCXX_ASSERTIONS _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST)
 endif()
-# Native builds use the C++26 library of GCC 16+: std::inplace_vector and
-# std::mdspan (terminal screen), std::text_encoding. The web build (Emscripten
-# libc++) doesn't have them, so code shared with it doesn't use them.
+# Native builds need std::flat_map (C++23; GCC 15 is the first GCC with it) and
+# std::text_encoding (GCC 14+). Newer parts (std::inplace_vector, constexpr
+# std::flat_map) are used where the library has them, under their __cpp_lib_*
+# macros. The web build (Emscripten libc++) has its own check: the sources.
 include(CheckCXXSourceCompiles)
 include(CheckCXXCompilerFlag)
 if(NOT EMSCRIPTEN)
-  check_cxx_source_compiles("#include <inplace_vector>\n#include <mdspan>\n#include <text_encoding>\nint main() { std::inplace_vector<char, 4> v; return static_cast<int>(v.size()); }"
-                            REACTX_HAS_CXX26_LIBRARY)
-  if(NOT REACTX_HAS_CXX26_LIBRARY)
-    message(FATAL_ERROR "ReactX needs the C++26 standard library of GCC 16 or newer "
-                        "(std::inplace_vector, std::mdspan, std::text_encoding). "
-                        "Configure with -DCMAKE_CXX_COMPILER=g++-16.")
+  check_cxx_source_compiles("#include <flat_map>\n#include <text_encoding>\n#include <string>\nint main() { std::flat_map<std::string, int> m; m[\"a\"] = 1; return static_cast<int>(m.size()) - 1; }"
+                            REACTX_HAS_STD_LIBRARY)
+  if(NOT REACTX_HAS_STD_LIBRARY)
+    message(FATAL_ERROR "ReactX needs the standard library of GCC 15 or newer "
+                        "(std::flat_map, std::text_encoding). "
+                        "Configure with -DCMAKE_CXX_COMPILER=g++-15 (or g++-16).")
   endif()
 endif()
 # C++26 contracts (GCC 16): REACTX_PRE becomes contract_assert. PUBLIC, so an
 # app and ReactX agree on it.
-check_cxx_compiler_flag(-fcontracts REACTX_HAS_FCONTRACTS)
+# GCC 15 accepts -fcontracts too, but for the older experimental design without
+# contract_assert: checked with real code.
+set(CMAKE_REQUIRED_FLAGS -fcontracts)
+check_cxx_source_compiles("int main() { contract_assert(true); }" REACTX_HAS_FCONTRACTS)
+unset(CMAKE_REQUIRED_FLAGS)
 if(REACTX_HAS_FCONTRACTS)
   target_compile_options(reactx_std INTERFACE -fcontracts)
   message(STATUS "ReactX: C++26 contracts (-fcontracts)")
@@ -168,6 +173,16 @@ if(REACTX_STACKTRACE)
       target_link_libraries(reactx_std INTERFACE stdc++exp)
     endif()
     message(STATUS "ReactX: std::stacktrace on precondition failures")
+  endif()
+endif()
+# The terminal asks std::text_encoding whether the environment is UTF-8. Some
+# GCC 15 builds keep text_encoding::environment() out of the shared libstdc++
+# (only in libstdc++.a): there terminal.cpp asks POSIX nl_langinfo instead.
+if(NOT EMSCRIPTEN)
+  set(_rx_encoding_test "#include <text_encoding>\nint main() { return std::text_encoding::environment_is<std::text_encoding::id::UTF8>() ? 0 : 1; }")
+  check_cxx_source_compiles("${_rx_encoding_test}" REACTX_TEXT_ENCODING_ENVIRONMENT)
+  if(REACTX_TEXT_ENCODING_ENVIRONMENT)
+    set_source_files_properties(src/terminal.cpp PROPERTIES COMPILE_DEFINITIONS REACTX_TEXT_ENCODING_ENVIRONMENT)
   endif()
 endif()
 
@@ -482,20 +497,27 @@ if(REACTX_BUILD_TOOLS)
   add_executable(reactx_serve tools/serve.cpp)
   target_link_libraries(reactx_serve PRIVATE reactx_net)
 
-  # The CLI: reactx new / dev / build / add (tools/reactx.cpp).
-  add_executable(reactx_cli tools/reactx.cpp tools/explain.cpp)
-  target_link_libraries(reactx_cli PRIVATE reactx reactx_net reactx_reflection)  # reactx.json via json::from
-  set_target_properties(reactx_cli PROPERTIES OUTPUT_NAME reactx)
-  # Native projects are built with the compiler of the CLI (GCC 16+) unless CXX is set.
-  target_compile_definitions(reactx_cli PRIVATE REACTX_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
-                                                REACTX_CXX_COMPILER="${CMAKE_CXX_COMPILER}")
+  # The CLI: reactx new / dev / build / add (tools/reactx.cpp). It reads
+  # reactx.json with C++26 reflection, so it needs GCC 16+; with an older
+  # compiler (or Clang) everything else is built and the CLI is left out.
+  if(REACTX_HAS_REFLECTION)
+    add_executable(reactx_cli tools/reactx.cpp tools/explain.cpp)
+    target_link_libraries(reactx_cli PRIVATE reactx reactx_net reactx_reflection)  # reactx.json via json::from
+    set_target_properties(reactx_cli PROPERTIES OUTPUT_NAME reactx)
+    # Native projects are built with the compiler of the CLI unless CXX is set.
+    target_compile_definitions(reactx_cli PRIVATE REACTX_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+                                                  REACTX_CXX_COMPILER="${CMAKE_CXX_COMPILER}")
+    install(TARGETS reactx_cli RUNTIME DESTINATION bin)
+  else()
+    message(STATUS "ReactX: the reactx CLI is left out (it needs C++26 reflection: GCC 16+)")
+  endif()
 
   # Site + REST API in one process (examples/web_app.cpp is its front end).
   add_executable(api_server examples/api_server.cpp)
   target_link_libraries(api_server PRIVATE reactx reactx_net)
 
   # cmake --install <build> --prefix ~/.local  ->  ~/.local/bin/reactx
-  install(TARGETS reactx_cli reactx_serve RUNTIME DESTINATION bin)
+  install(TARGETS reactx_serve RUNTIME DESTINATION bin)
 endif()
 
 # GCC's static analyzer (-fanalyzer) on the code that reads untrusted input:
@@ -581,7 +603,7 @@ add_executable(reactx_websocket_tests tests/test_websocket.cpp)
 target_link_libraries(reactx_websocket_tests PRIVATE reactx reactx_net)
 add_test(NAME reactx_websocket_tests COMMAND reactx_websocket_tests)
 
-if(REACTX_BUILD_TOOLS)
+if(TARGET reactx_cli)
   # The reactx CLI as a real program. The end-to-end run (new -> build -> dev)
   # compiles projects and downloads Yoga: label "slow" (ctest -LE slow skips it).
   add_executable(reactx_cli_tests tests/test_cli.cpp)

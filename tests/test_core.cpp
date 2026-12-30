@@ -184,7 +184,7 @@ bool diesWith(const std::function<void()>& fn, const std::string& message) {
 
 // C++26 contracts (GCC 16 -fcontracts) report "contract violation ...: <condition>";
 // without them REACTX_PRE prints "precondition failed: <condition>".
-#if defined(__cpp_contracts)
+#if defined(__cpp_contracts) && __cpp_contracts >= 202502L
 constexpr std::string_view kViolation = ": ";
 #else
 constexpr std::string_view kViolation = "precondition failed: ";

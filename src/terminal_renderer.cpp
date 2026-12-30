@@ -5,7 +5,6 @@
 #include <charconv>
 #include <cmath>
 #include <deque>
-#include <mdspan>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -569,20 +568,15 @@ struct TerminalRenderer::Frame {
         Style style;
         std::string_view text() const { return {ch.data(), ch.size()}; }
     };
-    // rows x columns, screen[row, col] (C++23 std::mdspan over one array).
-    using Screen = std::mdspan<Cell, std::dextents<std::size_t, 2>>;
-    using ConstScreen = std::mdspan<const Cell, std::dextents<std::size_t, 2>>;
-
+    // rows x columns in one array, row after row: at(row, col). (Not a
+    // std::mdspan: GCC 15's library has no <mdspan>, and two indexes into one
+    // vector need nothing more.)
     std::vector<Cell> cells;
     std::size_t rows = 0, cols = 0;
 
     Frame(std::size_t r, std::size_t c) : cells(r * c), rows(r), cols(c) {}
-    Screen screen() { return Screen(cells.data(), rows, cols); }
-    ConstScreen screen() const { return ConstScreen(cells.data(), rows, cols); }
-    std::span<const Cell> row(std::size_t y) const {
-        ConstScreen s = screen();
-        return std::span(&s[y, 0], cols);  // rows are contiguous (layout_right)
-    }
+    Cell& at(std::size_t y, std::size_t x) { return cells[y * cols + x]; }
+    std::span<const Cell> row(std::size_t y) const { return std::span(cells).subspan(y * cols, cols); }
 
     static std::string lineToAnsi(std::span<const Cell> line);
 };
@@ -734,15 +728,14 @@ std::string TerminalRenderer::textOf(const Node& n) const {
 
 void TerminalRenderer::put(Frame& frame, int x, int y, const Rect& clip, std::string_view text,
                            const Style& style) {
-    Frame::Screen screen = frame.screen();
-    if (y < 0 || y < clip.top || y >= clip.bottom || y >= static_cast<int>(screen.extent(0))) return;
-    int right = std::min(clip.right, static_cast<int>(screen.extent(1)));
+    if (y < 0 || y < clip.top || y >= clip.bottom || y >= static_cast<int>(frame.rows)) return;
+    int right = std::min(clip.right, static_cast<int>(frame.cols));
     int left = std::max(clip.left, 0);
-    auto at = [&](int col) -> Frame::Cell& { return screen[static_cast<std::size_t>(y), static_cast<std::size_t>(col)]; };
+    auto at = [&](int col) -> Frame::Cell& { return frame.at(static_cast<std::size_t>(y), static_cast<std::size_t>(col)); };
     // Writing over half of a wide character blanks its other half.
     auto claim = [&](int col) {
         if (at(col).continuation() && col > 0) at(col - 1).ch = {' '};
-        if (col + 1 < static_cast<int>(screen.extent(1)) && at(col + 1).continuation()) at(col + 1).ch = {' '};
+        if (col + 1 < static_cast<int>(frame.cols) && at(col + 1).continuation()) at(col + 1).ch = {' '};
     };
     auto blank = [&](int col) {
         if (col < left || col >= right) return;
@@ -777,7 +770,6 @@ void TerminalRenderer::put(Frame& frame, int x, int y, const Rect& clip, std::st
 
 void TerminalRenderer::draw(const Layout& layout, NodeHandle h, float originX, float originY, Style inherited,
                             Rect clip, Frame& frame) {
-    Frame::Screen screen = frame.screen();
     const Node* n = findNode(h);
     YGNodeRef y = layout.yoga(h);
     if (!n || !y) return;
@@ -838,9 +830,9 @@ void TerminalRenderer::draw(const Layout& layout, NodeHandle h, float originX, f
     }
     if (!st.bg.empty() || st.reverse) {
         for (int yy = visible.top; yy < visible.bottom; ++yy) {
-            if (yy < 0 || yy >= static_cast<int>(screen.extent(0))) continue;
-            for (int xx = std::max(visible.left, 0); xx < std::min(visible.right, static_cast<int>(screen.extent(1))); ++xx) {
-                auto& cell = screen[static_cast<std::size_t>(yy), static_cast<std::size_t>(xx)].style;
+            if (yy < 0 || yy >= static_cast<int>(frame.rows)) continue;
+            for (int xx = std::max(visible.left, 0); xx < std::min(visible.right, static_cast<int>(frame.cols)); ++xx) {
+                auto& cell = frame.at(static_cast<std::size_t>(yy), static_cast<std::size_t>(xx)).style;
                 if (!st.bg.empty()) cell.bg = st.bg;
                 if (st.reverse) cell.reverse = true;
                 if (!st.fg.empty() && cell.fg.empty()) cell.fg = st.fg;

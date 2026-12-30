@@ -6,7 +6,7 @@ ReactX is a React-like UI framework in C++26: components, hooks and a reconciler
 
 ## Toolchains
 
-- Native: **GCC 16+** (`-DCMAKE_CXX_COMPILER=g++-16` if the default `g++` is older), CMake 3.28+, Ninja. CI uses the `gcc:16` image.
+- Native: **GCC 16+** for working on ReactX (`-DCMAKE_CXX_COMPILER=g++-16` if the default `g++` is older), CMake 3.28+, Ninja. CI uses the `gcc:16` image. Apps and the libraries also build with **GCC 15** (CI job `gcc15`; everything but the CLI, which needs reflection): newer library parts only under their `__cpp_lib_*` macro.
 - Browser: **Emscripten 6+** (`source ~/emsdk/emsdk_env.sh`, `EMSDK` must be set).
 - Yoga is fetched by CMake on the first configure.
 
@@ -33,7 +33,7 @@ Run what CI runs; a green native build alone proved nothing in the past (v0.3.0 
 ## Rules
 
 - **The standard library first.** Use what the compiler's library ships (`std::expected`, `std::format`/`std::print`, `std::ranges`, `std::flat_map`, `std::mdspan`, `std::inplace_vector`, contracts, reflection, ...). Never write a stand-in for a missing std header and never add a third-party "preview" library. If a facility is missing from a toolchain, code built by that toolchain doesn't use it (or uses it under its `__cpp_lib_*` macro with no fallback).
-- **Two toolchains.** Everything in the web build (`src/element.cpp`, `hooks.cpp`, `reconciler.cpp`, `router.cpp`, `fetch.cpp`, `json.cpp`, `dom.cpp`, `ui_web.cpp`, all public headers they include) must compile with Emscripten's libc++: no reflection, `std::generator`, `<stacktrace>`, `std::inplace_vector`, `std::text_encoding` there. Native-only code: `terminal*.cpp`, `http.cpp`, `tools/`.
+- **Two toolchains.** Everything in the web build (`src/element.cpp`, `hooks.cpp`, `reconciler.cpp`, `router.cpp`, `fetch.cpp`, `json.cpp`, `dom.cpp`, `ui_web.cpp`, all public headers they include) must compile with Emscripten's libc++: no reflection, `std::generator`, `<stacktrace>`, `std::inplace_vector`, `std::text_encoding` there. Native-only code: `terminal*.cpp`, `http.cpp`, `tools/`. Native code must also compile with GCC 15 (no `<mdspan>`, constexpr `std::flat_map`, `std::inplace_vector` or C++26 contracts there; `tools/reactx.cpp` is GCC 16 only).
 - **Errors.** Run-time failures (input, network, files) return `std::expected`; `REACTX_PRE(cond)` (`reactx/contract.hpp`, becomes a C++26 `contract_assert`) is for programmer errors only. Text to number: `rx::parseNumber` (`reactx/parse.hpp`), never `std::stoi`.
 - **Threads.** Component state changes only on the UI thread. Timers go through `detail::setTimer` (browser `setTimeout`, natively `Root::flush()`), never a thread that calls a setter.
 - **Props structs** (`h(Card, {.title = "x"})`) are the preferred component API; every field gets a default (`{}`) so designated initializers can skip fields under `-Wextra -Werror`.

@@ -176,8 +176,8 @@ private:
         bool bold = false, dim = false, underline = false, reverse = false;
         bool operator==(const Style&) const = default;
     };
-    // The cells of one repaint: std::inplace_vector per cell, std::mdspan over
-    // all of them (terminal_renderer.cpp — kept out of this header and the module).
+    // The cells of one repaint, rows x columns (terminal_renderer.cpp — kept out
+    // of this header and the module: a cell holds a std::inplace_vector).
     struct Frame;
     struct Rect {
         int left = 0, top = 0, right = 0, bottom = 0;  // right/bottom exclusive

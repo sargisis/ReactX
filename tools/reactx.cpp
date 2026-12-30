@@ -428,7 +428,7 @@ std::string cmakeName(std::string name) {  // my-app -> my_app (a valid CMake ta
 constexpr std::string_view kCMakeLists = R"cmake(cmake_minimum_required(VERSION 3.24)
 project({{target}} LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 26)   # ReactX needs C++26 (GCC 16+; Emscripten 6+ for the web)
+set(CMAKE_CXX_STANDARD 26)   # ReactX needs C++26 (GCC 15+; Emscripten 6+ for the web)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -777,7 +777,7 @@ No GCC 16 or Emscripten here? Open the folder in VS Code and "Reopen in Containe
 // For AI coding agents working in the project (and for people).
 constexpr std::string_view kAgents = R"md(# {{name}} — notes for coding agents
 
-A [ReactX](https://sargisis.github.io/ReactX/) {{kind}} app in C++ (a C++26 compiler: GCC 16+, Emscripten 6+). ReactX is React for C++: function
+A [ReactX](https://sargisis.github.io/ReactX/) {{kind}} app in C++ (a C++26 compiler: GCC 15+, Emscripten 6+). ReactX is React for C++: function
 components, hooks, a reconciler. The full API and the usual mistakes are in
 https://sargisis.github.io/ReactX/llms.txt — read it before writing code.
 
@@ -792,7 +792,7 @@ reactx update   # move to the newest ReactX release
 reactx upgrade  # get the newest reactx tool itself
 ```
 
-Native builds need GCC 16+; web builds need Emscripten: `reactx install` downloads it (or set `EMSDK`).
+Native builds need GCC 15+; web builds need Emscripten: `reactx install` downloads it (or set `EMSDK`).
 
 ## Files
 
@@ -991,9 +991,9 @@ std::optional<std::pair<int, int>> cmakeVersion(const std::string& cmake) {
     return std::pair{*major, *minor};
 }
 
-// Major version of g++-16 or g++, 0 if there is none.
+// Major version of g++-16, g++-15 or g++, 0 if there is none.
 int gccMajor() {
-    for (const char* name : {"g++-16", "g++"}) {
+    for (const char* name : {"g++-16", "g++-15", "g++"}) {
         if (!findOnPath(name)) continue;
         auto out = capture({name, "-dumpversion"});
         if (!out) continue;
@@ -1127,9 +1127,9 @@ int cmdInstall(const std::vector<std::string>& args) {
         ok("emscripten", std::format("{} ({})", emVersion, emsdk.string()));
     }
 
-    // GCC 16: only for terminal apps and `--native`; nothing portable to download.
-    if (int gcc = gccMajor(); gcc >= 16) ok("gcc", std::format("{} (terminal apps)", gcc));
-    else std::println("  note     {:<11} terminal apps need GCC 16+ (found {}): your package manager, or the image ghcr.io/sargisis/reactx",
+    // GCC 15+: only for terminal apps and `--native`; nothing portable to download.
+    if (int gcc = gccMajor(); gcc >= 15) ok("gcc", std::format("{} (terminal apps)", gcc));
+    else std::println("  note     {:<11} terminal apps need GCC 15+ (found {}): your package manager, or the image ghcr.io/sargisis/reactx",
                       "gcc", gcc == 0 ? std::string("none") : std::to_string(gcc));
 
     if (!ready) {
@@ -1152,7 +1152,7 @@ bool build(const fs::path& root, const std::string& preset, const std::string& t
     bool manifestChanged = !fresh && fs::last_write_time(root / "reactx.json", ec) > fs::last_write_time(cache, ec);
     if (fresh || manifestChanged) {
         std::vector<std::string> configure{"cmake", "--preset", preset};
-        // ReactX needs GCC 16+ natively; the default `c++` may be older. A downloaded
+        // ReactX needs GCC 15+ natively; the default `c++` may be older. A downloaded
         // CLI was built elsewhere: its compiler path may not exist on this machine.
         std::string_view compiler = REACTX_CXX_COMPILER;
         if (fresh && preset == "native" && !std::getenv("CXX") && !compiler.empty() && fs::exists(compiler, ec))
@@ -1826,7 +1826,7 @@ std::string_view commandHelp(std::string_view command) {
                "Downloads what web projects need into ~/.reactx, like npm, without sudo: Emscripten (the compiler\n"
                "for the browser, via emsdk, ~1.5 GB) and, if the system has none or an old one, portable CMake and Ninja.\n"
                "A system Emscripten or $EMSDK is used as it is. reactx build / dev then find the tools on their own.\n"
-               "Needs curl, git, python3 and tar. Terminal apps also need GCC 16+, which it can't download.\n\n"
+               "Needs curl, git, python3 and tar. Terminal apps also need GCC 15+, which it can't download.\n\n"
                "  --check                only show what is there and what is missing\n"
                "  --emscripten VERSION   another Emscripten version (default 6.0.13)\n";
     if (command == "upgrade")

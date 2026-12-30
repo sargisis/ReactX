@@ -1,4 +1,6 @@
 // Terminal input decoding, raw mode (POSIX termios) and the app loop.
+#include <langinfo.h>
+#include <locale.h>
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <termios.h>
@@ -7,7 +9,10 @@
 #include <cerrno>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#if defined(REACTX_TEXT_ENCODING_ENVIRONMENT)
 #include <text_encoding>
+#endif
 #include <utility>
 
 #include "reactx/parse.hpp"
@@ -253,12 +258,32 @@ std::vector<KeyEvent> Terminal::readKeys(int timeoutMs) {
 
 // ---- app ----
 
+namespace {
+
+// Whether the terminal's locale (LC_ALL / LC_CTYPE / LANG) is UTF-8: C++26
+// <text_encoding> where the library links it (CMake checks), else the same
+// question to POSIX, as libstdc++ asks it.
+bool environmentIsUtf8() {
+#if defined(REACTX_TEXT_ENCODING_ENVIRONMENT)
+    return std::text_encoding::environment_is<std::text_encoding::id::UTF8>();
+#else
+    locale_t loc = newlocale(LC_CTYPE_MASK, "", locale_t{});
+    if (!loc) return false;
+    std::string_view codeset = nl_langinfo_l(CODESET, loc);
+    bool utf8 = codeset == "UTF-8" || codeset == "utf8";
+    freelocale(loc);
+    return utf8;
+#endif
+}
+
+}  // namespace
+
 TerminalApp::TerminalApp()
     : renderer_(std::make_unique<TerminalRenderer>(
           [this](std::string_view data) { terminal_.write(data); })),
       root_(std::make_unique<Root>(*renderer_)) {
-    // Box-drawing borders only if the terminal's locale is UTF-8 (C++26 <text_encoding>).
-    renderer_->setUnicode(std::text_encoding::environment_is<std::text_encoding::id::UTF8>());
+    // Box-drawing borders only if the terminal's locale is UTF-8.
+    renderer_->setUnicode(environmentIsUtf8());
 }
 
 TerminalApp::~TerminalApp() = default;

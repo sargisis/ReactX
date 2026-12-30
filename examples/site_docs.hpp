@@ -37,12 +37,12 @@ inline const std::vector<Page>& pages() {
                  "На Linux (x86-64) всё ставится одной командой. Она скачивает reactx в ~/.local/bin, а затем reactx install "
                  "скачивает компилятор для браузера (Emscripten) и, если в системе их нет, CMake и Ninja в ~/.reactx — без sudo, "
                  "как npm. Нужны curl, git, python3, tar и xz (xz-utils в Debian/Ubuntu), они есть почти в любом Linux.\n\n"
-                 "reactx install --check показывает, что уже есть. Терминальным приложениям нужен ещё GCC 16+ из пакетного "
+                 "reactx install --check показывает, что уже есть. Терминальным приложениям нужен ещё GCC 15+ из пакетного "
                  "менеджера. Другие системы — разделы ниже или Docker-образ.",
                  "curl -fsSL https://sargisis.github.io/ReactX/install.sh | sh"},
                 {"Установка вручную: Arch Linux",
                  "В Arch Linux компилятор и инструменты сборки ставятся через pacman одной командой:\n\n"
-                 "- Компилятор GCC 16, CMake, Ninja и Git\n"
+                 "- Компилятор GCC 15 или новее, CMake, Ninja и Git\n"
                  "- Emscripten для сборки в WebAssembly\n"
                  "- Готовый reactx из GitHub Releases либо сборка из исходников",
                  "# Установка инструментов\n"
@@ -54,7 +54,7 @@ inline const std::vector<Page>& pages() {
                 {"Установка: macOS",
                  "На macOS (Apple Silicon M1/M2/M3/M4 и Intel) всё устанавливается через Homebrew:\n\n"
                  "- brew install cmake ninja git\n"
-                 "- GCC 16 или новее для нативной сборки (Apple Clang пока не собирает ReactX; проверьте g++-16 --version)\n"
+                 "- GCC 15 или новее для нативной сборки (Apple Clang пока не собирает ReactX; проверьте g++-15 --version)\n"
                  "- Emscripten для сборки веб-приложений (через brew или emsdk)",
                  "# 1. Установите инструменты и GCC через Homebrew:\n"
                  "brew install cmake ninja git gcc emscripten\n\n"
@@ -104,7 +104,7 @@ inline const std::vector<Page>& pages() {
                  "Пишем на ReactX — это фреймворк на C++ (не JavaScript): https://github.com/sargisis/ReactX.\n"
                  "Сначала прочитай https://sargisis.github.io/ReactX/llms.txt — там весь API.\n"
                  "Ничего, чего там нет, не придумывай."},
-                {"Сборка самого ReactX", "Только если хотите менять фреймворк: нужны GCC 16, CMake 3.28+ и Ninja.",
+                {"Сборка самого ReactX", "Только если хотите менять фреймворк: нужны GCC 15+ (для CLI reactx — GCC 16), CMake 3.28+ и Ninja.",
                  "cmake --preset debug -DCMAKE_CXX_COMPILER=g++-16 && cmake --build --preset debug\n"
                  "ctest --preset debug -LE slow"},
             },
@@ -115,7 +115,7 @@ inline const std::vector<Page>& pages() {
                 {"Установка", "Одной строкой на Linux x86-64: готовый reactx, затем reactx install скачивает Emscripten (и CMake с Ninja, "
                               "если нужно) в ~/.reactx; reactx build и dev находят их сами. "
                               "Вручную: готовый reactx для Linux x86-64 лежит в GitHub Releases — распакуйте архив и добавьте bin/ в PATH. "
-                              "Для веб-проектов хватит Emscripten, CMake и Ninja, для терминальных нужен ещё GCC 16. "
+                              "Для веб-проектов хватит Emscripten, CMake и Ninja, для терминальных нужен ещё GCC 15+. "
                               "Можно и собрать из исходников: cmake --install кладёт reactx и reactx_serve в bin.",
                  "curl -fsSL https://sargisis.github.io/ReactX/install.sh | sh\n\n"
                  "# вручную: github.com/sargisis/ReactX/releases → reactx-X.Y.Z-linux-x86_64.tar.gz\n"
@@ -247,7 +247,7 @@ inline const std::vector<Page>& pages() {
             {
                 {"Режим C++26", "Берём из стандартной библиотеки всё, что в ней есть, и не пишем замен тому, чего нет. "
                                 "Везде: std::expected, std::flat_map, std::flat_set, std::format, std::print, std::from_chars. "
-                                "В терминале (GCC 16): std::inplace_vector, std::mdspan, std::text_encoding. В CLI: std::generator. "
+                                "В терминале: std::text_encoding и, где есть (GCC 16), std::inplace_vector. В CLI: std::generator. "
                                 "Пока нет в компиляторах и не используются: <hive>, <simd>, <linalg>, <rcu>, <hazard_pointer>.", ""},
                 {"Рефлексия: JSON для структур", "C++26 <meta> (GCC 16): поля структуры становятся ключами JSON, типы "
                                                  "проверяются, ошибка говорит где. Подключается к цели через reactx::reflection. "

@@ -23,12 +23,12 @@ inline const std::vector<Page>& pagesEn() {
                  "On Linux (x86-64) one command installs everything. It downloads the reactx tool into ~/.local/bin, then "
                  "reactx install downloads the compiler for the browser (Emscripten) and, if your system lacks them, CMake and "
                  "Ninja into ~/.reactx — no sudo, like npm. It needs curl, git, python3, tar and xz (xz-utils on Debian/Ubuntu), which almost every Linux has.\n\n"
-                 "reactx install --check shows what is there. Terminal apps also need GCC 16+ from your package manager. "
+                 "reactx install --check shows what is there. Terminal apps also need GCC 15+ from your package manager. "
                  "Other systems: the sections below or the Docker image.",
                  "curl -fsSL https://sargisis.github.io/ReactX/install.sh | sh"},
                 {"Install by hand: Arch Linux",
                  "On Arch Linux, compiler and build tools can be installed via pacman in a single command:\n\n"
-                 "- GCC 16, CMake, Ninja, and Git\n"
+                 "- GCC 15 or newer, CMake, Ninja, and Git\n"
                  "- Emscripten for WebAssembly builds\n"
                  "- Prebuilt reactx from GitHub Releases or build from source",
                  "# Install tools via pacman:\n"
@@ -41,7 +41,7 @@ inline const std::vector<Page>& pagesEn() {
                 {"Install: macOS",
                  "On macOS (Apple Silicon M1/M2/M3/M4 and Intel), tools are installed using Homebrew:\n\n"
                  "- brew install cmake ninja git\n"
-                 "- GCC 16 or newer for native builds (Apple Clang can't build ReactX yet; check with g++-16 --version)\n"
+                 "- GCC 15 or newer for native builds (Apple Clang can't build ReactX yet; check with g++-15 --version)\n"
                  "- Emscripten for WebAssembly web apps",
                  "# 1. Install dependencies via Homebrew:\n"
                  "brew install cmake ninja git gcc emscripten\n\n"
@@ -92,7 +92,7 @@ inline const std::vector<Page>& pagesEn() {
                  "We're using ReactX, a C++ UI framework (not JavaScript): https://github.com/sargisis/ReactX.\n"
                  "Read https://sargisis.github.io/ReactX/llms.txt first — it has the whole API.\n"
                  "Don't invent anything that isn't there."},
-                {"Building ReactX itself", "Only if you want to change the framework: it needs GCC 16, CMake 3.28+ and Ninja.",
+                {"Building ReactX itself", "Only if you want to change the framework: it needs GCC 15+ (GCC 16 for the reactx CLI), CMake 3.28+ and Ninja.",
                  "cmake --preset debug -DCMAKE_CXX_COMPILER=g++-16 && cmake --build --preset debug\n"
                  "ctest --preset debug -LE slow"},
             },
@@ -103,7 +103,7 @@ inline const std::vector<Page>& pagesEn() {
                 {"Install", "One line on Linux x86-64: the prebuilt reactx, then reactx install, which downloads Emscripten (and "
                             "CMake and Ninja if needed) into ~/.reactx; reactx build and dev find them on their own. "
                             "By hand: grab the prebuilt reactx for Linux x86-64 from GitHub Releases, unpack it and put bin/ on your PATH. "
-                            "Browser apps need Emscripten, CMake and Ninja; terminal apps also need GCC 16. "
+                            "Browser apps need Emscripten, CMake and Ninja; terminal apps also need GCC 15+. "
                             "You can build it from source too.",
                  "# github.com/sargisis/ReactX/releases -> reactx-X.Y.Z-linux-x86_64.tar.gz\n"
                  "tar xzf reactx-*-linux-x86_64.tar.gz && cp reactx-*/bin/* ~/.local/bin/\n\n"
@@ -223,7 +223,7 @@ inline const std::vector<Page>& pagesEn() {
             {
                 {"Modern C++", "ReactX uses what the C++ standard library already has instead of reinventing it: "
                                "std::expected, std::flat_map, std::format, std::print and more. Terminal builds also use "
-                               "C++26 features of GCC 16.", ""},
+                               "C++26 features where the library has them (GCC 16).", ""},
                 {"Errors are values", "Where failure is normal — user input, the network, files — functions return "
                                       "std::expected instead of throwing. You see the error and decide what to do.",
                  "if (auto v = json::tryParse(body)) use(*v);\nelse std::println(\"bad JSON: {}\", v.error().what());\n\n"

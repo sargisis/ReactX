@@ -105,17 +105,6 @@ int cellsOf(std::string_view text) {
     return cells;
 }
 
-[[maybe_unused]] std::string summaryOf(const std::string& title, const std::vector<std::string>& labels, const std::vector<Series>& series,
-                      const std::string& unit) {
-    std::string text = title.empty() ? std::string("Chart") : title;
-    for (const auto& s : series) {
-        text += ". " + (s.name.empty() ? std::string("Values") : s.name) + ":";
-        for (std::size_t i = 0; i < s.values.size() && i < 24; ++i)
-            text += (i ? ", " : " ") + labelAt(labels, i) + " " + shortNumber(s.values[i]) + unit;
-    }
-    return text;
-}
-
 Element withKey(Element e, std::string key) {
     if (!key.empty()) e.key = std::move(key);
     return e;
@@ -123,6 +112,46 @@ Element withKey(Element e, std::string key) {
 
 #ifdef __EMSCRIPTEN__
 // ---------------------------------------------------------------- browser: SVG
+
+// The text a screen reader says for a chart when the app gives no ariaLabel:
+// "Bar chart: Steps this week. Steps: Mon 6200, Tue 8100".
+constexpr std::size_t kSpokenValues = 24;  // per series; the rest is counted, not read out
+
+std::string spokenTitle(const char* kind, const std::string& title) {
+    return title.empty() ? std::string(kind) : kind + (": " + title);
+}
+
+// "Mon 6200, Tue 8100, and 6 more"; text(i) says item i.
+std::string spokenList(std::size_t n, auto&& text) {
+    std::string out;
+    for (std::size_t i = 0; i < n && i < kSpokenValues; ++i) out += (i ? ", " : "") + text(i);
+    if (n > kSpokenValues) out += ", and " + std::to_string(n - kSpokenValues) + " more";
+    return out;
+}
+
+std::string seriesName(const std::vector<Series>& series, std::size_t k) {
+    return series[k].name.empty() ? "Series " + std::to_string(k + 1) : series[k].name;
+}
+
+std::string spokenSeries(const char* kind, const std::string& title, const std::vector<std::string>& labels,
+                         const std::vector<Series>& series, const std::string& unit) {
+    std::string out = spokenTitle(kind, title);
+    auto hasValue = [](const Series& s) { return std::ranges::any_of(s.values, [](double v) { return std::isfinite(v); }); };
+    if (std::ranges::none_of(series, hasValue)) return out + ". No data";
+    for (std::size_t k = 0; k < series.size(); ++k) {
+        const Series& s = series[k];
+        out += ". ";
+        if (series.size() > 1 || !s.name.empty()) out += seriesName(series, k) + ": ";
+        if (!hasValue(s)) {
+            out += "no data";
+            continue;
+        }
+        out += spokenList(s.values.size(), [&](std::size_t i) {
+            return labelAt(labels, i) + " " + (std::isfinite(s.values[i]) ? shortNumber(s.values[i]) + unit : std::string("no data"));
+        });
+    }
+    return out;
+}
 
 std::string_view paletteHex(std::string_view name) {  // when rx::ui's colors aren't on the page
     if (name == "green") return "#15803d";
@@ -178,7 +207,7 @@ Element svgRoot(int w, int hgt, const std::string& label, std::vector<Element> c
 void legend(std::vector<Element>& out, const std::vector<Series>& series, double left, double y) {
     double x = left;
     for (std::size_t k = 0; k < series.size(); ++k) {
-        std::string name = series[k].name.empty() ? "Series " + std::to_string(k + 1) : series[k].name;
+        std::string name = seriesName(series, k);
         out.push_back(h("rect", {{"x", px(x)}, {"y", px(y - 9)}, {"width", 10}, {"height", 10}, {"rx", 2},
                                  {"fill", css(colorOf(series[k].color, k))}}));
         out.push_back(svgText(x + 14, y, name, "start"));
@@ -241,7 +270,8 @@ Element BarChart(const BarChartProps& p) {
                                {"y2", px(plot.y(0))}, {"stroke", "currentColor"}, {"stroke-opacity", "0.5"}}));
     xLabels(parts, p.labels, n, hgt - 6, [&](std::size_t i) { return plot.left + group * (static_cast<double>(i) + 0.5); },
             plot.width);
-    return figure(p.title, svgRoot(w, hgt, summaryOf(p.title, p.labels, p.series, p.unit), std::move(parts)));
+    std::string label = p.ariaLabel.empty() ? spokenSeries("Bar chart", p.title, p.labels, p.series, p.unit) : p.ariaLabel;
+    return figure(p.title, svgRoot(w, hgt, label, std::move(parts)));
 }
 
 Element LineChart(const LineChartProps& p) {
@@ -277,7 +307,8 @@ Element LineChart(const LineChartProps& p) {
         }
     }
     xLabels(parts, p.labels, n, hgt - 6, xOf, plot.width);
-    return figure(p.title, svgRoot(w, hgt, summaryOf(p.title, p.labels, p.series, p.unit), std::move(parts)));
+    std::string label = p.ariaLabel.empty() ? spokenSeries("Line chart", p.title, p.labels, p.series, p.unit) : p.ariaLabel;
+    return figure(p.title, svgRoot(w, hgt, label, std::move(parts)));
 }
 
 Element PieChart(const PieChartProps& p) {
@@ -291,7 +322,7 @@ Element PieChart(const PieChartProps& p) {
     const double radius = p.donut ? d * 0.38 : d / 4, stroke = p.donut ? d * 0.2 : d / 2;
     const double circumference = 2 * 3.141592653589793 * radius;
     std::vector<Element> parts;
-    std::string label = (p.title.empty() ? std::string("Chart") : p.title) + ":";
+    std::vector<std::string> spoken;  // "Rent 1200 $ (64.9%)"
     double start = 0;
     for (std::size_t i = 0; i < p.values.size(); ++i) {
         double v = std::isfinite(p.values[i]) ? std::max(p.values[i], 0.0) : 0;
@@ -299,7 +330,7 @@ Element PieChart(const PieChartProps& p) {
         std::string name = labelAt(p.labels, i);
         std::string fill = css(colorOf(i < p.colors.size() ? p.colors[i] : std::string{}, i));
         std::string pct = fixed(share * 100, 1) + "%";
-        label += (i ? ", " : " ") + name + " " + pct;
+        spoken.push_back(name + " " + shortNumber(v) + p.unit + " (" + pct + ")");
         double len = share * circumference;
         if (len > 0)
             parts.push_back(h("circle", {{"cx", px(cx)}, {"cy", px(cy)}, {"r", fixed(radius, 1)}, {"fill", "none"}, {"stroke", fill},
@@ -318,6 +349,10 @@ Element PieChart(const PieChartProps& p) {
                                        {"font-weight", 600}, {"fill", "currentColor"}},
                           {shortNumber(total) + p.unit}));
     }
+    std::string label = p.ariaLabel;
+    if (label.empty())
+        label = spokenTitle("Pie chart", p.title) + ". " +
+                (spoken.empty() ? std::string("No data") : spokenList(spoken.size(), [&](std::size_t i) { return spoken[i]; }));
     return figure(p.title, svgRoot(w, hgt, label, std::move(parts)));
 }
 

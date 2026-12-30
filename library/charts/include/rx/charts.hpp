@@ -35,6 +35,7 @@ struct BarChartProps {
     int height = 0;         // browser: px (default 240); terminal: unused
     int width = 0;          // terminal: cells (default: the width of its box); browser: px it is drawn at
                             // (default: the window's; set it in a narrow box so the text stays 12px)
+    std::string ariaLabel{};  // browser: what a screen reader says (default: kind, title and values, in English)
     std::string key{};
 };
 Element bar(BarChartProps props);
@@ -50,6 +51,7 @@ struct LineChartProps {
     int width = 0;          // terminal: cells (default: the window's width; inside cards, set it);
                             // browser: px it is drawn at (default: the window's)
     bool dots = true;       // browser: a dot on every value
+    std::string ariaLabel{};  // browser: what a screen reader says (default: kind, title and values, in English)
     std::string key{};
 };
 Element line(LineChartProps props);
@@ -63,6 +65,7 @@ struct PieChartProps {
     std::string unit{};
     bool donut = false;     // browser: a ring with the total in the middle
     int width = 0;          // terminal: cells (default: the width of its box); browser: px, as in bar()
+    std::string ariaLabel{};  // browser: what a screen reader says (default: kind, title and values, in English)
     std::string key{};
 };
 Element pie(PieChartProps props);

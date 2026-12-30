@@ -395,6 +395,13 @@ if(EMSCRIPTEN)
     "SHELL:--pre-js ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js" "SHELL:-sENVIRONMENT=node")
   set_property(TARGET reactx_ui_web_tests APPEND PROPERTY LINK_DEPENDS ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js)
   add_test(NAME reactx_ui_web_tests COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:reactx_ui_web_tests>)
+
+  add_executable(reactx_charts_web_tests tests/test_charts_web.cpp)
+  target_link_libraries(reactx_charts_web_tests PRIVATE reactx::charts)
+  target_link_options(reactx_charts_web_tests PRIVATE
+    "SHELL:--pre-js ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js" "SHELL:-sENVIRONMENT=node")
+  set_property(TARGET reactx_charts_web_tests APPEND PROPERTY LINK_DEPENDS ${PROJECT_SOURCE_DIR}/tests/web/fake_dom.js)
+  add_test(NAME reactx_charts_web_tests COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:reactx_charts_web_tests>)
   endif()  # REACTX_BUILD_TESTS
   return()
 endif()
@@ -585,6 +592,11 @@ add_executable(reactx_json_tests tests/test_json.cpp)
 target_link_libraries(reactx_json_tests PRIVATE reactx reactx_reflection)
 add_test(NAME reactx_json_tests COMMAND reactx_json_tests)
 
+# The CLI's reports of build errors, on outputs of real tools.
+add_executable(reactx_explain_tests tests/test_explain.cpp tools/explain.cpp)
+target_link_libraries(reactx_explain_tests PRIVATE reactx)
+add_test(NAME reactx_explain_tests COMMAND reactx_explain_tests)
+
 add_executable(reactx_todo_api_tests tests/test_todo_api.cpp)
 target_link_libraries(reactx_todo_api_tests PRIVATE reactx reactx_net)
 add_test(NAME reactx_todo_api_tests COMMAND reactx_todo_api_tests)
@@ -615,6 +627,18 @@ if(TARGET reactx_cli)
   add_test(NAME reactx_cli_tests COMMAND reactx_cli_tests)
   add_test(NAME reactx_cli_e2e_tests COMMAND reactx_cli_tests --e2e)
   set_tests_properties(reactx_cli_e2e_tests PROPERTIES LABELS slow TIMEOUT 1500)
+endif()
+
+if(CMAKE_GENERATOR STREQUAL "Ninja")
+  # reactx_add_app with this CMake: Ninja must be able to read the build.ninja of
+  # an app with tests/ (CMake 4.5 once broke it: "bad $-escape"). The target
+  # "help" makes Ninja load the file and compile nothing.
+  add_test(NAME reactx_app_configure COMMAND ${CMAKE_CTEST_COMMAND}
+    --build-and-test ${PROJECT_SOURCE_DIR}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/app_configure
+    --build-generator Ninja --build-makeprogram ${CMAKE_MAKE_PROGRAM} --build-target help
+    --build-options -DREACTX_SOURCE_DIR=${PROJECT_SOURCE_DIR} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                    "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}" -DREACTX_MODULES=${REACTX_MODULES}
+                    -DREACTX_CACHE_DIR=${REACTX_CACHE_DIR} -DFETCHCONTENT_SOURCE_DIR_YOGA=${yoga_SOURCE_DIR})
 endif()
 
 add_executable(reactx_testing_tests tests/test_testing.cpp)

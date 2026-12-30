@@ -198,6 +198,16 @@ bool Reconciler::dispatch(NodeHandle node, const std::string& event, const Event
     return true;
 }
 
+bool Reconciler::handles(NodeHandle node, std::string_view event) const {
+    auto it = hosts_.find(node);
+    if (it == hosts_.end()) return false;
+    const PropValue* value = it->second->hostPart->props.find(event);
+    if (!value) return false;
+    if (const auto* cb = std::get_if<Callback>(value)) return static_cast<bool>(*cb);
+    if (const auto* ph = std::get_if<PointerHandler>(value)) return static_cast<bool>(*ph);
+    return isHandler(*value);
+}
+
 void Reconciler::schedule(Fiber& fiber) {
     if (!fiber.alive || fiber.dirty) return;
     fiber.dirty = true;

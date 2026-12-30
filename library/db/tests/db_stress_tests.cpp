@@ -215,3 +215,29 @@ RX_TEST(many_collections_and_big_documents) {
     CHECK(db && db->collections().size() == 200);
     CHECK(db && db->collection("col27").get("1")->get<std::string>("blob") == std::string(10'000, 'b'));
 }
+
+// A form or a client often sends "id": "" for a new document: the same as no "id".
+RX_TEST(insert_with_an_empty_id_gets_the_next_number) {
+    const fs::path f = fresh("empty-id.db");
+    {
+        auto db = db::Database::open(f, {.sync = false});
+        CHECK(db.has_value());
+        if (!db) return;
+        auto c = db->collection("c");
+        CHECK(c.insert(json::object({{"v", 1}})) == "1");
+        CHECK(c.insert(json::object({{"id", ""}, {"v", 2}})) == "2");
+        CHECK(c.insert(json::object({{"id", ""}, {"v", 3}})) == "3");  // not "already has id"
+        CHECK(c.insert(json::object({{"v", 4}})) == "4");
+        CHECK(!c.get("").has_value());
+        const auto second = c.get("2");
+        CHECK(second && second->get<std::string>("id") == "2" && second->get<int>("v") == 2);
+        // Ids that are given still count, and one in use is still an error.
+        CHECK(c.insert(json::object({{"id", "abc"}})) == "abc");
+        CHECK(!c.insert(json::object({{"id", "abc"}})).has_value());
+    }
+    auto again = db::Database::open(f, {.sync = false});
+    CHECK(again.has_value());
+    if (!again) return;
+    CHECK(again->collection("c").size() == 5);
+    CHECK(again->collection("c").insert(json::object({{"id", ""}})) == "5");
+}

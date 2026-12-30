@@ -40,7 +40,7 @@ target_link_libraries(my_server PRIVATE reactx::db)
 
 | Call | |
 |---|---|
-| `insert(doc)` | a new document; its id is the next free number unless `doc` has an `"id"`; an id in use is an error |
+| `insert(doc)` | a new document; its id is the next free number unless `doc` has an `"id"` (`""` counts as none); an id in use is an error |
 | `put(id, doc)` | insert or replace |
 | `update(id, change)` | change it in place; `false` if there is none |
 | `remove(id)` | `false` if there was none |

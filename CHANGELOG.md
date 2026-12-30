@@ -6,6 +6,12 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-30
+
+ReactX now builds with **GCC 15**, not only GCC 16: apps, the libraries in `library/` and their tests, everything but the `reactx` CLI (it needs C++26 reflection, so GCC 16). GCC 15 is the system compiler of Fedora 42 and Ubuntu 25.10. ReactX also builds with Clang 23 (with libstdc++ 16). Nothing changes for existing apps.
+
+**Update:** `reactx upgrade`, then `reactx update` in each project. To build a project with GCC 15, configure it with `CXX=g++-15` (or have `g++` be GCC 15).
+
 ### Changed
 
 - ReactX builds with **GCC 15** (before: GCC 16+). Everything builds and its tests pass, with `-Werror`; only the `reactx` CLI still needs GCC 16 (C++26 reflection), and CMake leaves it out with an older compiler. Newer library parts are used where the library has them: the predefined `tag::div`, ... are `constexpr` with a constexpr `std::flat_map` (GCC 16) and `const` before; `REACTX_PRE` is a `contract_assert` only with C++26 contracts (GCC 15's `-fcontracts` is the older design); the terminal asks POSIX `nl_langinfo` whether the locale is UTF-8 where `std::text_encoding::environment()` doesn't link. CI builds and tests with GCC 15 on every push. `reactx install --check` accepts GCC 15.
@@ -695,7 +701,8 @@ The first release.
 - **A documentation site** built with ReactX: https://sargisis.github.io/ReactX/, published by GitHub Actions through the `gh-pages` branch.
 - The version in one place (`project(ReactX VERSION ...)`) → `reactx/version.hpp`, `rx::version()`; new projects from `reactx new` use ReactX by release tag.
 
-[Unreleased]: https://github.com/sargisis/ReactX/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/sargisis/ReactX/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/sargisis/ReactX/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/sargisis/ReactX/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/sargisis/ReactX/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/sargisis/ReactX/compare/v1.6.0...v1.7.0

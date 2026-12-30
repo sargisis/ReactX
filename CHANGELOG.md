@@ -8,7 +8,7 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ### Fixed
 
-- `reactx::db`: `insert` of a document with `"id": ""` gives it the next free number, as without an `"id"`. Before, it was stored under the id `""`, and the second such insert failed with "already has id".
+- `reactx build` / `dev` / `test`: when Ninja or CMake failed, the report could be blank lines instead of the reason. A Ninja error ("bad $-escape", a missing file) is now shown with an explanation and the broken part of `build.ninja`, and a CMake message is shown whole, not only up to its first empty line.
 
 ## [1.9.1] — 2026-12-30
 

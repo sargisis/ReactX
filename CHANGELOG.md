@@ -6,6 +6,12 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [1.9.1] — 2026-12-30
+
+Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.
+
+**Update:** `reactx upgrade`, then `reactx update` in each project. If a native build already fails with "bad $-escape", delete `build/native` once.
+
 ### Added
 
 - `reactx::grid`: the pager's words can be translated: `GridOptions::ofText` ("1–20 of 312"), `noRowsText`, `prevText`, `nextText`.
@@ -712,7 +718,8 @@ The first release.
 - **A documentation site** built with ReactX: https://sargisis.github.io/ReactX/, published by GitHub Actions through the `gh-pages` branch.
 - The version in one place (`project(ReactX VERSION ...)`) → `reactx/version.hpp`, `rx::version()`; new projects from `reactx new` use ReactX by release tag.
 
-[Unreleased]: https://github.com/sargisis/ReactX/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/sargisis/ReactX/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/sargisis/ReactX/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/sargisis/ReactX/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/sargisis/ReactX/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/sargisis/ReactX/compare/v1.7.0...v1.7.1

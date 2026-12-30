@@ -6,6 +6,12 @@ In English: [CHANGELOG.md](CHANGELOG.md).
 
 ## [Не выпущено]
 
+## [1.9.1] — 2026-12-30
+
+Исправления после пробного приложения (трекер задач с сервером, web- и терминальным клиентом). Главное: на CMake 4.5 не собиралась нативная версия проектов из `reactx new`. Два небольших дополнения в библиотеках `grid` и `charts`.
+
+**Обновление:** `reactx upgrade`, затем `reactx update` в каждом проекте. Если нативная сборка уже падает с «bad $-escape», один раз удалите `build/native`.
+
 ### Добавлено
 
 - `reactx::grid`: слова под таблицей можно перевести: `GridOptions::ofText` («1–20 of 312»), `noRowsText`, `prevText`, `nextText`.
@@ -711,7 +717,8 @@ ReactX без установки компиляторов: готовый `react
 - **Сайт с документацией** на ReactX: https://sargisis.github.io/ReactX/, публикуется GitHub Actions через ветку `gh-pages`.
 - Версия в одном месте (`project(ReactX VERSION ...)`) → `reactx/version.hpp`, `rx::version()`; новые проекты из `reactx new` подключают ReactX по тегу релиза.
 
-[Не выпущено]: https://github.com/sargisis/ReactX/compare/v1.9.0...HEAD
+[Не выпущено]: https://github.com/sargisis/ReactX/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/sargisis/ReactX/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/sargisis/ReactX/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/sargisis/ReactX/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/sargisis/ReactX/compare/v1.7.0...v1.7.1

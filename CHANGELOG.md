@@ -6,6 +6,17 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+
+- `reactx::grid`: the pager's words can be translated: `GridOptions::ofText` ("1–20 of 312"), `noRowsText`, `prevText`, `nextText`.
+- `reactx::charts`: in the browser, `.width` of `bar`, `line` and `pie` is the width in px the chart is drawn at. A chart in a narrow box (a card in a row of three) passes it, so its 12px text stays 12px instead of shrinking with the box.
+
+### Fixed
+
+- Native builds of every project with a `tests/` folder (all projects from `reactx new`) failed with CMake 4.5: "ninja: error: build.ninja: bad $-escape". `reactx_add_app` copied CMake's own `import std` entry into `<app>_tests`. After `reactx update`, delete `build/native` once: Ninja can't read the broken file to make a new one.
+- In the browser a C++ exception from a component (for example, a hook after an early return) showed only "Uncaught {stack: undefined}" in the console. Now its message is printed first. The hook-order error also says what usually causes it.
+- `llms.txt`: the server section still asked for GCC 16 (GCC 15 is enough since 1.9.0).
+
 ## [1.9.0] — 2026-12-30
 
 ReactX now builds with **GCC 15**, not only GCC 16: apps, the libraries in `library/` and their tests, everything but the `reactx` CLI (it needs C++26 reflection, so GCC 16). GCC 15 is the system compiler of Fedora 42 and Ubuntu 25.10. ReactX also builds with Clang 23 (with libstdc++ 16). Nothing changes for existing apps.

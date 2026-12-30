@@ -65,6 +65,7 @@ Without `order` or `compare` a column sorts the way people read: case doesn't ma
 | `onRowClick` | a click or Enter on a row (otherwise a click selects it when `select` is on) |
 | `sortColumn`, `sortDescending` | the first sort |
 | `searchPlaceholder`, `emptyText` | texts |
+| `ofText`, `noRowsText`, `prevText`, `nextText` | the pager's words ("1–20 of 312", "0 rows", the buttons), for another language |
 
 ## What `useGrid` gives back
 

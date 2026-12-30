@@ -43,7 +43,12 @@ function(reactx_add_app target)
       list(FILTER tested EXCLUDE REGEX "(^|/)main\\.cpp$")
       add_executable(${target}_tests EXCLUDE_FROM_ALL ${app_tests} ${tested})
       _reactx_use_ccache(${target}_tests)
-      target_link_libraries(${target}_tests PRIVATE reactx::testing $<TARGET_PROPERTY:${target},LINK_LIBRARIES>)
+      # The app's own libraries. CMake 4.5 adds "$<BUILD_LOCAL_INTERFACE:@cmake_cxx_std>"
+      # (its `import std` target) to them, which isn't evaluated a second time
+      # here and breaks build.ninja ("bad $-escape"): leave it out, the tests
+      # target gets its own.
+      target_link_libraries(${target}_tests PRIVATE reactx::testing
+                            $<FILTER:$<TARGET_PROPERTY:${target},LINK_LIBRARIES>,EXCLUDE,@cmake_cxx_std>)
       target_include_directories(${target}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
                                  $<TARGET_PROPERTY:${target},INCLUDE_DIRECTORIES>)
       target_compile_definitions(${target}_tests PRIVATE $<TARGET_PROPERTY:${target},COMPILE_DEFINITIONS>)

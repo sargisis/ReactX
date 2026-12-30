@@ -65,6 +65,7 @@ target_link_libraries(my_app PRIVATE reactx::grid)
 | `onRowClick` | клик или Enter по строке (иначе при `select` клик выбирает её) |
 | `sortColumn`, `sortDescending` | начальная сортировка |
 | `searchPlaceholder`, `emptyText` | тексты |
+| `ofText`, `noRowsText`, `prevText`, `nextText` | слова под таблицей («1–20 of 312», «0 rows», кнопки) для другого языка |
 
 ## Что возвращает `useGrid`
 

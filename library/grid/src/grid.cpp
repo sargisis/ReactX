@@ -65,16 +65,22 @@ Element searchBox(const std::string& value, std::function<void(std::string)> onC
 }
 
 Element pager(int page, int pages, int first, int last, int matching, std::function<void(int)> setPage) {
+    return pager(page, pages, first, last, matching, std::move(setPage), PagerText{});
+}
+
+Element pager(int page, int pages, int first, int last, int matching, std::function<void(int)> setPage,
+              const PagerText& text) {
     // "1–20 of 312" (no std::format: it would add ~100 KB to a .wasm).
-    std::string range = matching == 0 ? std::string("0 rows")
-                                      : std::to_string(first) + "–" + std::to_string(last) + " of " + std::to_string(matching);
+    std::string range = matching == 0 ? text.noRows
+                                      : std::to_string(first) + "–" + std::to_string(last) + " " + text.of + " " +
+                                            std::to_string(matching);
     std::vector<Element> parts{ui::text({.text = std::move(range), .muted = true})};
     if (pages > 1) {
-        parts.push_back(ui::button({.label = "‹ Prev",
+        parts.push_back(ui::button({.label = text.prev,
                                     .onClick = [setPage, page] { setPage(page - 1); },
                                     .disabled = page == 0}));
         parts.push_back(ui::text({.text = std::to_string(page + 1) + " / " + std::to_string(pages)}));
-        parts.push_back(ui::button({.label = "Next ›",
+        parts.push_back(ui::button({.label = text.next,
                                     .onClick = [setPage, page] { setPage(page + 1); },
                                     .disabled = page + 1 >= pages}));
     }

@@ -149,9 +149,12 @@ Element svgText(double x, double y, std::string text, const char* anchor, bool m
              {std::move(text)});
 }
 
-// The viewBox follows the window, so 12px text stays 12px on a phone.
-int boxWidth() {
+// The viewBox follows the window, so 12px text stays 12px on a phone. A chart
+// in a narrow box (a card in a row of three) passes its width, or its text
+// would shrink with it.
+int boxWidth(int width) {
     WindowSize w = useWindowSize();
+    if (width > 0) return std::max(width, 120);
     return std::clamp(w.width - 32, 280, 720);
 }
 
@@ -209,7 +212,7 @@ void xLabels(std::vector<Element>& out, const std::vector<std::string>& labels, 
 }
 
 Element BarChart(const BarChartProps& p) {
-    const int w = boxWidth(), hgt = p.height > 0 ? p.height : 240;
+    const int w = boxWidth(p.width), hgt = p.height > 0 ? p.height : 240;
     const std::size_t n = pointCount(p.labels, p.series);
     const double legendH = p.series.size() > 1 ? 22 : 0;
     Plot plot{.left = 52, .top = 8 + legendH, .width = w - 52.0 - 8, .height = hgt - 8 - legendH - 24,
@@ -242,7 +245,7 @@ Element BarChart(const BarChartProps& p) {
 }
 
 Element LineChart(const LineChartProps& p) {
-    const int w = boxWidth(), hgt = p.height > 0 ? p.height : 240;
+    const int w = boxWidth(p.width), hgt = p.height > 0 ? p.height : 240;
     const std::size_t n = pointCount(p.labels, p.series);
     const double legendH = p.series.size() > 1 ? 22 : 0;
     double lo = minOf(p.series, INFINITY), hi = maxOf(p.series, -INFINITY);
@@ -278,7 +281,7 @@ Element LineChart(const LineChartProps& p) {
 }
 
 Element PieChart(const PieChartProps& p) {
-    const int w = boxWidth();
+    const int w = boxWidth(p.width);
     double total = 0;
     for (double v : p.values) total += std::isfinite(v) ? std::max(v, 0.0) : 0;
     const double d = std::min(200.0, w * 0.45);

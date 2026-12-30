@@ -67,6 +67,11 @@ struct GridOptions {
     bool sortDescending = false;
     std::string searchPlaceholder = "Search...";
     std::string emptyText = "Nothing found";
+    // The pager's words, for another language: "1–20 of 312", "0 rows", the buttons.
+    std::string ofText = "of";
+    std::string noRowsText = "0 rows";
+    std::string prevText = "‹ Prev";
+    std::string nextText = "Next ›";
 };
 
 template <class T>
@@ -107,6 +112,11 @@ std::size_t rank(const std::vector<std::string>& order, std::string_view value);
 namespace detail {
 Element searchBox(const std::string& value, std::function<void(std::string)> onChange, const std::string& placeholder);
 Element pager(int page, int pages, int first, int last, int matching, std::function<void(int)> setPage);
+struct PagerText {
+    std::string of = "of", noRows = "0 rows", prev = "‹ Prev", next = "Next ›";
+};
+Element pager(int page, int pages, int first, int last, int matching, std::function<void(int)> setPage,
+              const PagerText& text);
 }  // namespace detail
 
 // ---- the hook ----
@@ -257,7 +267,9 @@ Element Grid<T>::pager() const {
     const int size = options.pageSize > 0 ? options.pageSize : std::max(matching, 1);
     const int first = matching == 0 ? 0 : page * size + 1;
     const int last = std::min(matching, (page + 1) * size);
-    return detail::pager(page, pages, first, last, matching, setPage);
+    return detail::pager(page, pages, first, last, matching, setPage,
+                         {.of = options.ofText, .noRows = options.noRowsText, .prev = options.prevText,
+                          .next = options.nextText});
 }
 
 template <class T>

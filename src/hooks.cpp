@@ -23,7 +23,8 @@ HookSlot nextHook(const std::function<std::unique_ptr<HookBase>()>& make) {
     auto& hooks = fiber.compPart->hooks;
     if (index == hooks.size()) {
         if (fiber.rendered)
-            throw std::logic_error("ReactX: component called more hooks than on its previous render");
+            throw std::logic_error(
+                "ReactX: component called more hooks than on its previous render (a hook after an early return, or in an if or a loop?)");
         hooks.push_back(make());
     }
     return {hooks[index].get(), fiber.weak_from_this(), index};

@@ -215,3 +215,20 @@ RX_TEST(fast_clicks_and_typing_keep_the_selection) {
     CHECK(last.page == last.pages - 1);
     CHECK(last.selected.size() == 10);
 }
+
+RX_TEST(the_pager_speaks_the_apps_language) {
+    std::vector<Row> rows = randomRows(30);
+    probeRows = &rows;
+    probeOptions = {.columns = columns(), .pageSize = 10, .ofText = "из", .noRowsText = "Пусто",
+                    .prevText = "‹ Назад", .nextText = "Вперёд ›"};
+    testing::Screen s(h(Probe), 120, 30);
+    CHECK(s.shows("1–10 из 30"));
+    CHECK(s.shows("‹ Назад"));
+    CHECK(s.click("Вперёд ›"));
+    CHECK(s.shows("11–20 из 30"));
+    std::vector<Row> none;
+    probeRows = &none;
+    s.render(h(Probe));
+    s.settle();
+    CHECK(s.shows("Пусто"));
+}

@@ -1123,3 +1123,54 @@ F1 → F2, F3, F4, F5, F6 → G2 (документация), G1 (поля в llm
 `maxWidth: 100%`. F3 — позиция фокуса берётся до того, как узел перестанет принимать фокус, без узлов, ставших
 фокусируемыми в этом коммите; строки «reactx: prerendered» показываются в коротком выводе; e2e — с `--verbose`.
 Тесты: `bars_fit_a_box_in_a_box`, `pie_fills_its_box`, `card_is_at_least_as_wide_as_its_title`. Остался ленивый `useState`.
+
+## Сводный отчёт #13 — Claude (claude-opus-5-5), 2026-12-30, ReactX v1.9.0
+
+Источник: пробное приложение tracker (`~/Desktop/reactx-trials/tracker`): трекер задач с сервером и двумя клиентами.
+На сервере (`reactx::api`, `auth`, `config`, `db`, `jobs`, `log`, `realtime`) — сессии с CSRF, rate limit, REST,
+WebSocket-комнаты и задача по расписанию; собран GCC 15. Клиент для браузера и терминала: роутер с защищёнными
+маршрутами, `query`, `forms`, `grid`, `dnd`, `charts`, `markdown`, `calendar`, `i18n` (en/ru), `realtime`, `ui::menu`,
+`confirm`, `toaster`. Проверено: браузер (вход, таблица, поиск, сортировка, Markdown, комментарии, редактирование с
+календарём, доска — меню и перетаскивание, графики, оба языка, удаление; 1200 и 375 px), терминал в pty, 6 тестов
+`testing::Screen` с `setLocalFetch`. Использовал только llms.txt и AGENTS.md, код ReactX читал после воспроизведения.
+Ошибки самого приложения: (1) `toJson` нового задания отправлял `"id": ""`, и `db` брал пустую строку как id; (2) хук
+после раннего `return`. Обе исправлены в проекте; (2) нашлась только благодаря F3.
+
+**F1. [P0][cmake] Нативная сборка любого проекта из `reactx new` на CMake 4.5 падала:** «ninja: error: build.ninja:244:
+bad $-escape». `reactx_add_app` переносил в `<app>_tests` `$<TARGET_PROPERTY:app,LINK_LIBRARIES>`, а CMake 4.5 кладёт
+туда `$<BUILD_LOCAL_INTERFACE:@cmake_cxx_std>` (цель `import std`); второй раз этот генератор не вычисляется. Ломались и
+GCC 15, и GCC 16, `REACTX_MODULES=OFF` не помогал. Ninja не может прочитать сломанный файл, поэтому не перезапускает
+CMake: после исправления `build/native` нужно один раз удалить.
+
+**F2. [P1][charts] Текст графиков в браузере уменьшается в узком блоке.** viewBox берётся по ширине окна (до 720),
+поэтому в карточке шириной в треть ряда подписи осей ≈5 px, а `.width` в браузере игнорировался.
+
+**F3. [P1][web] Исключение из компонента в браузере теряло текст:** в консоли только «Uncaught {stack: undefined}».
+Ошибку «component called more hooks than on its previous render» удалось увидеть только после исправления.
+
+**F4. [P2][grid] Подвал таблицы нельзя перевести.** «1–8 of 8», «0 rows», «‹ Prev», «Next ›» были зашиты в коде, хотя
+`searchPlaceholder` и `emptyText` переводятся.
+
+**F5. [P2][testing] `Screen::click("Sign in")` нажимает первое совпадение текста на экране,** в том числе заголовок
+карточки «─ Sign in ─» над кнопкой. Тест молча не входит. Обход: `click("[ Sign in ]")`. Лучше: сначала совпадения, где
+под текстом есть обработчик нажатия.
+
+**F6. [P2][cli] `reactx test` на любую ошибку компиляции подсказывает** «a project made before ReactX v0.18.0 needs
+`reactx update` first», даже если проект новый, а ошибка в тесте.
+
+**F7. [P2][cli] Объяснение ошибки сборки** для «ninja: error: … bad $-escape» печатает пустые строки вместо пояснения.
+
+**F8. [P2][db] `Collection::insert` с `"id": ""` сохраняет документ с пустым id** (второй такой — «already has id»).
+Пустую строку стоит считать отсутствием id.
+
+**F9. [P2][docs] llms.txt в разделе о сервере ещё требовал GCC 16 и `g++-16`.**
+
+Хорошо: web-сборка клиента из 9 библиотек собралась с первого раза (index.wasm 561 КБ, 226 КБ gzip), сервер на GCC 15
+— без единого предупреждения с `-Wall -Wextra`, терминальная версия того же `App` заработала без правок, вход через
+cookie в терминале (заголовок `Cookie` из `set-cookie`) и `canJoin` комнаты работают.
+
+**Статус (2026-12-30):** F1 — `$<FILTER:…,EXCLUDE,@cmake_cxx_std>` в `cmake/ReactXApp.cmake`, tracker собирается
+`reactx build --native` и `reactx test` (6 тестов). F2 — `.width` в браузере задаёт ширину рисования в px. F3 —
+`rx_dom_event`, `flushDom` и `mountDom` печатают `what()` в stderr (консоль) и бросают дальше; +377 Б к
+`web_counter.wasm` (+184 Б gzip). Сообщение о порядке хуков подсказывает причину. F4 — `GridOptions::ofText`,
+`noRowsText`, `prevText`, `nextText`, тест `the_pager_speaks_the_apps_language`. F9 — исправлено. Остались F5–F8.

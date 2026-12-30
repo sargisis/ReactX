@@ -7,6 +7,9 @@
 
 #include <emscripten.h>
 
+#include <cstdio>
+#include <exception>
+
 #include <memory>
 #include <ranges>
 #include <string_view>
@@ -435,6 +438,23 @@ rx::PointerEvent pointerEvent(std::string_view text) {
 
 }  // namespace
 
+namespace {
+// A C++ exception that leaves the program reaches the browser as
+// "Uncaught {stack: undefined}": its message is lost. Called in a catch
+// block: prints the message first (stderr is the console's error log), then
+// lets the exception go on as before.
+[[noreturn, gnu::noinline]] void rethrowReported() {
+    try {
+        throw;
+    } catch (const std::exception& e) {
+        std::fputs("uncaught exception: ", stderr);
+        std::fputs(e.what(), stderr);
+        std::fputs("\n", stderr);
+        throw;
+    }
+}
+}  // namespace
+
 // Called from JavaScript for every DOM event. Returns 1 if a handler ran.
 extern "C" EMSCRIPTEN_KEEPALIVE int rx_dom_event(int app, double node, const char* event, const char* text, int ctrl,
                                                   int alt, int shift) {
@@ -456,7 +476,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE int rx_dom_event(int app, double node, const cha
         e.shift = shift != 0;
         data = std::move(e);
     }
-    return root.dispatch(handle, name, data) ? 1 : 0;
+    try {
+        return root.dispatch(handle, name, data) ? 1 : 0;
+    } catch (...) {
+        rethrowReported();
+    }
 }
 
 namespace rx {
@@ -510,7 +534,11 @@ void DomRenderer::removeChild(NodeHandle parent, NodeHandle child) { rx_js_remov
 void DomRenderer::destroyNode(NodeHandle node) { rx_js_destroy(js(node)); }
 
 void flushDom() {
-    for (Root* root : apps()) root->flush();
+    try {
+        for (Root* root : apps()) root->flush();
+    } catch (...) {
+        rethrowReported();
+    }
 }
 
 bool DomRenderer::focus(NodeHandle node) { return rx_js_focus(js(node)) != 0; }
@@ -570,8 +598,12 @@ Root& mountDom(Element element, const std::string& container) {
     static std::vector<std::pair<std::string, DomApp*>> byContainer;
     for (auto& [name, app] : byContainer) {
         if (name != container) continue;
-        app->root.render(Element{});
-        app->root.render(std::move(element));
+        try {
+            app->root.render(Element{});
+            app->root.render(std::move(element));
+        } catch (...) {
+            rethrowReported();
+        }
         return app->root;
     }
     // Lives for the whole page: the runtime keeps running after main().
@@ -580,7 +612,11 @@ Root& mountDom(Element element, const std::string& container) {
     int index = static_cast<int>(apps().size());
     apps().push_back(&app->root);
     rx_js_listen(index, js(app->renderer.rootNode()));
-    app->root.render(std::move(element));
+    try {
+        app->root.render(std::move(element));
+    } catch (...) {
+        rethrowReported();
+    }
     return app->root;
 }
 

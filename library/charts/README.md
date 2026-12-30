@@ -55,7 +55,7 @@ charts::pie({.labels = {"Rent", "Food", "Fun"}, .values = {1200, 450, 200}, .uni
 | `title`, `unit` | a caption; text after every value (`"k"`, `" %"`) |
 | `height` | browser: px (240) |
 | `rows` (`line`) | terminal: rows (10) |
-| `width` | terminal: cells (`bar`, `pie`: the width of their box; `line`: the window's width); the browser fills the box |
+| `width` | terminal: cells (`bar`, `pie`: the width of their box; `line`: the window's width); browser: the px it is drawn at (default: the window's, up to 720), set it for a chart in a narrow box so its text stays 12px |
 | `dots` (`line`) | a dot on every value in the browser |
 | `donut` (`pie`) | a ring with the total in the middle |
 | `key` | for lists, the last field |

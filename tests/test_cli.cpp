@@ -194,6 +194,27 @@ void quick(const fs::path& tmp) {
     CHECK(contains(reactx({"dev", "--proxy", "/graphql=localhost:4000"}, app).out, "isn't a URL like http://"));
     CHECK(contains(reactx({"dev", "--proxy", "http://h:70000"}, app).out, "bad port"));
 
+    std::cout << "build: a Ninja error is shown with its reason\n";
+    {
+        // A cmake that fails as the real one does when build.ninja is broken.
+        fs::path bin = tmp / "fake-bin", dir = tmp / "ninja-app";
+        fs::create_directories(bin);
+        fs::create_directories(dir / "build/native");
+        std::ofstream(dir / "reactx.json") << R"({"name": "ninja-app", "template": "terminal"})";
+        std::ofstream(dir / "build/native/build.ninja") << "rule r\n  LIBS = a.a $<BUILD_LOCAL_INTERFACE:@std> b.a\n";
+        std::ofstream(bin / "cmake") << "#!/bin/sh\ncat <<'END'\n"
+                                        "ninja: error: build.ninja:2: bad $-escape (literal $ must be written as $$)\n\nEND\nexit 1\n";
+        fs::permissions(bin / "cmake", fs::perms::owner_all);
+        const char* old = std::getenv("PATH");
+        const std::string path = old ? old : "";
+        ::setenv("PATH", (bin.string() + ":" + path).c_str(), 1);
+        auto broken = reactx({"build"}, dir);
+        ::setenv("PATH", path.c_str(), 1);
+        CHECK(broken.code != 0 && contains(broken.out, "ninja: error: build.ninja:2: bad $-escape"));
+        CHECK(contains(broken.out, "$<BUILD_LOCAL_INTERFACE:@std>\n") && contains(broken.out, "→ "));
+        CHECK(!contains(broken.out, "\n\n\n"));
+    }
+
     std::cout << "errors and help\n";
     auto outside = reactx({"build"}, tmp);
     CHECK(outside.code != 0 && contains(outside.out, "no reactx.json"));

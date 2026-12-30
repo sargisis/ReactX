@@ -57,7 +57,7 @@ private:
 
 class Collection {
 public:
-    // A new document; it gets the next free number as its id unless it has an "id".
+    // A new document; it gets the next free number as its id unless it has an "id" ("" counts as none).
     std::expected<std::string, std::string> insert(json::Value doc);
     // Insert or replace the document `id`.
     std::expected<void, std::string> put(const std::string& id, json::Value doc);

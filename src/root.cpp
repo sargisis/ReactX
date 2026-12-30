@@ -16,4 +16,6 @@ bool Root::dispatch(NodeHandle node, const std::string& event, const EventData& 
     return impl_->dispatch(node, event, data);
 }
 
+bool Root::handles(NodeHandle node, std::string_view event) const { return impl_->handles(node, event); }
+
 }  // namespace rx

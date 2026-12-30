@@ -717,6 +717,7 @@ void TerminalRenderer::destroyNode(NodeHandle h) {
     if (h == scrollRequest_) scrollRequest_ = 0;
     scrollTop_.erase(h);
     scrollBoxes_.erase(h);
+    widthWatches_.erase(h);
     edits_.erase(h);
     TextRenderer::destroyNode(h);
 }
@@ -1012,6 +1013,7 @@ void TerminalRenderer::repaint() {
         for (const Node* a : above | std::views::reverse) inherited = styleOf(*a, inherited);
         draw(layout, h, 0, 0, inherited, screenRect, *frame_);
     }
+    if (!widthWatches_.empty()) reportWidths();
     if (!output_) return;
 
     std::string out;
@@ -1640,6 +1642,44 @@ bool TerminalRenderer::scrollIntoView(NodeHandle node) {
     scrollRequest_ = node;
     repaint();
     return true;
+}
+
+// Both edges are rounded on their own, as draw() does.
+int TerminalRenderer::widthOf(NodeHandle node) const {
+    YGNodeRef self = layout_->yoga(node);
+    if (!self) return 0;
+    float left = 0;
+    for (NodeHandle h = node; h && h != kRoot;) {
+        const Node* n = findNode(h);
+        YGNodeRef y = layout_->yoga(h);
+        if (!n || !y) return 0;
+        left += YGNodeLayoutGetLeft(y);
+        if (layout_->wraps.contains(h)) break;  // placed on the screen
+        h = n->parent;
+    }
+    return cells(left + YGNodeLayoutGetWidth(self)) - cells(left);
+}
+
+bool TerminalRenderer::watchWidth(NodeHandle node, std::function<void(int)> onWidth) {
+    if (!findNode(node)) return false;
+    if (!onWidth) {
+        widthWatches_.erase(node);
+        return true;
+    }
+    const int width = widthOf(node);
+    widthWatches_[node] = {onWidth, width};
+    onWidth(width);
+    return true;
+}
+
+void TerminalRenderer::reportWidths() {
+    std::vector<std::pair<std::function<void(int)>, int>> changed;  // a callback may add or remove watches
+    for (auto& [h, watch] : widthWatches_)
+        if (int width = widthOf(h); width != watch.last) {
+            watch.last = width;
+            changed.emplace_back(watch.onWidth, width);
+        }
+    for (auto& [onWidth, width] : changed) onWidth(width);
 }
 
 // Scroll each overflow="scroll" ancestor of `node`, innermost first, the

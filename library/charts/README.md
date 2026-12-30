@@ -55,7 +55,7 @@ charts::pie({.labels = {"Rent", "Food", "Fun"}, .values = {1200, 450, 200}, .uni
 | `title`, `unit` | a caption; text after every value (`"k"`, `" %"`) |
 | `height` | browser: px (240) |
 | `rows` (`line`) | terminal: rows (10) |
-| `width` | terminal: cells (`bar`, `pie`: the width of their box; `line`: the window's width); browser: the px it is drawn at (default: the window's, up to 720), set it for a chart in a narrow box so its text stays 12px |
+| `width` | not needed: a chart takes the width of its box and follows it. To fix it: cells in a terminal, in the browser the px it is drawn at (the SVG still fills its box) |
 | `dots` (`line`) | a dot on every value in the browser |
 | `donut` (`pie`) | a ring with the total in the middle |
 | `ariaLabel` | browser: what a screen reader says for the chart. Default: its kind, title and values, in English (`Bar chart: This week. Steps: Mon 6200, Tue 8100, Wed 4300`; up to 24 values of each series). Set it to say the point of the chart or to use another language |

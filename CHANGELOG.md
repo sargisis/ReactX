@@ -10,6 +10,13 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 - `reactx::dnd`: a click inside an item of `sortable` could reorder the list without any dragging: always when it was a click on an item of an open `ui::menu` that hung over the next card (the menu item didn't get the click either), and when the list changed between the press and the release. A drag now starts when the pointer moves (5 px in the browser, one cell in a terminal), not at the press, and the drop goes to the marked item even if the list changed meanwhile.
 - `reactx build`, `dev` and `test` repair a broken `build.ninja` themselves: when Ninja can't read it (for example, "bad $-escape" left by ReactX 1.9.0 with CMake 4.5), they configure again and go on, keeping what is already compiled. No need to delete `build/native` by hand. An empty `build.ninja` no longer passes for a successful build.
+### Added
+
+- `Renderer::watchWidth`: a backend can report a node's width after every layout that changes it (the terminal does; the default does nothing, so other backends need no change).
+
+### Fixed
+
+- `reactx::charts`: a chart without `.width` finds out the width of its box and follows it. In the browser `bar`, `line` and `pie` were drawn for the window, so in a narrow card their text shrank with the SVG; now it stays 12px (a `pie` shrinks only when its legend has no room), and in a box wider than 720px a chart keeps its `.height` instead of growing. In a terminal `line` was as wide as the window and a card cut it off. A given `.width` works as before.
 
 ## [1.9.1] — 2026-12-30
 

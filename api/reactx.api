@@ -162,6 +162,7 @@ namespace rx {
 struct Element;
 class Props;
 class Renderer;
+class NodeRef;
 using NodeHandle = std::uint64_t;
 template <class T>
 concept EqualityComparable = detail::equalityComparable<T>();
@@ -1092,6 +1093,7 @@ virtual bool focus(NodeHandle) { return false; }
 virtual bool scrollIntoView(NodeHandle) { return false; }
 virtual std::optional<ScrollEvent> scrollMetrics(NodeHandle) { return std::nullopt; }
 virtual bool scrollTo(NodeHandle, int ) { return false; }
+virtual bool watchWidth(NodeHandle, std::function<void(int)> ) { return false; }
 };
 }
 == root.hpp
@@ -1267,6 +1269,7 @@ NodeHandle nodeAt(int x, int y) const;
 bool scrollIntoView(NodeHandle node) override;
 std::optional<ScrollEvent> scrollMetrics(NodeHandle box) override;
 bool scrollTo(NodeHandle box, int top) override;
+bool watchWidth(NodeHandle node, std::function<void(int)> onWidth) override;
 int scrollTop(NodeHandle box) const;
 bool scrollBy(NodeHandle box, int rows);
 void sendScrollEvents(Root& root);

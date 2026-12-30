@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string_view>
 
@@ -55,6 +56,11 @@ public:
     // (NodeRef::scrollTo). nullopt / false if the backend can't.
     virtual std::optional<ScrollEvent> scrollMetrics(NodeHandle) { return std::nullopt; }
     virtual bool scrollTo(NodeHandle, int /*top*/) { return false; }
+
+    // Call `onWidth` with the node's width now and after every layout that
+    // changes it, until the node goes away; an empty function stops it. False
+    // if the backend can't (the browser has ResizeObserver for this).
+    virtual bool watchWidth(NodeHandle, std::function<void(int)> /*onWidth*/) { return false; }
 };
 
 }  // namespace rx

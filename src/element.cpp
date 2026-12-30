@@ -54,6 +54,10 @@ bool NodeRef::scrollBy(int delta) const {
     return m && scrollTo(m->top + delta);
 }
 
+bool detail::watchWidth(const NodeRef& ref, std::function<void(int)> onWidth) {
+    return ref && ref.state_->renderer && ref.state_->renderer->watchWidth(ref.get(), std::move(onWidth));
+}
+
 bool NodeRef::scrollIntoView() const {
     return state_ && state_->node && state_->renderer && state_->renderer->scrollIntoView(state_->node);
 }

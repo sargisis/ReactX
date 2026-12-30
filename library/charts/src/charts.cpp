@@ -3,10 +3,17 @@
 // add ~100 KB to every .wasm that uses the library.
 #include "rx/charts.hpp"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+#include "reactx/dom.hpp"
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -178,21 +185,79 @@ Element svgText(double x, double y, std::string text, const char* anchor, bool m
              {std::move(text)});
 }
 
-// The viewBox follows the window, so 12px text stays 12px on a phone. A chart
-// in a narrow box (a card in a row of three) passes its width, or its text
-// would shrink with it.
-int boxWidth(int width) {
+// ResizeObserver tells the width of an element from then on. The page is
+// re-rendered in the next frame: a chart that changed its height inside the
+// observer's callback would be reported as a "ResizeObserver loop" error.
+EM_JS(void, rx_charts_watch, (int id, double node), {
+    const el = Module.rxNodes.get(node);
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watches = Module.rxChartWatches = Module.rxChartWatches || new Map();
+    let last = el.clientWidth;
+    const observer = new ResizeObserver(function() {
+        requestAnimationFrame(function() {
+            const width = el.clientWidth;
+            if (watches.get(id) !== observer || !width || width === last) return;  // 0: hidden
+            last = width;
+            Module.ccall("rx_charts_width", null, ["number", "number"], [id, width]);
+        });
+    });
+    watches.set(id, observer);
+    observer.observe(el);
+});
+
+EM_JS(void, rx_charts_unwatch, (int id), {
+    const watches = Module.rxChartWatches;
+    if (!watches || !watches.has(id)) return;
+    watches.get(id).disconnect();
+    watches.delete(id);
+});
+
+struct Watch {
+    int id;
+    Setter<int> setWidth;
+};
+std::vector<Watch>& watches() {
+    static std::vector<Watch> all;
+    return all;
+}
+
+// The width of the box behind `ref` once it is laid out, 0 before that and
+// while `on` is false. `ref` is the chart's outermost element: the same node
+// for the component's whole life.
+int useMeasuredWidth(const NodeRef& ref, bool on) {
+    auto [width, setWidth] = useState(0);
+    useEffect([ref, on, setWidth = setWidth]() -> Cleanup {
+        if (!on) return {};
+        // Measured before the browser paints: no frame at the wrong width.
+        if (auto box = ref.scrollMetrics(); box && box->clientWidth > 0) setWidth(box->clientWidth);
+        static int next = 0;
+        const int id = ++next;
+        watches().push_back({id, setWidth});
+        rx_charts_watch(id, static_cast<double>(ref.get()));
+        return [id] {
+            rx_charts_unwatch(id);
+            std::erase_if(watches(), [id](const Watch& w) { return w.id == id; });
+        };
+    }, deps(on));
+    return on ? width : 0;
+}
+
+// The viewBox is as wide as the chart's box, so 12px text stays 12px on a
+// phone and in a card. Until the box is measured (and in a prerendered page)
+// it follows the window.
+int boxWidth(int width, const NodeRef& figure) {
     WindowSize w = useWindowSize();
-    if (width > 0) return std::max(width, 120);
+    const int measured = useMeasuredWidth(figure, width <= 0);
+    if (width > 0 || measured > 0) return std::max(width > 0 ? width : measured, 120);
     return std::clamp(w.width - 32, 280, 720);
 }
 
-Element figure(const std::string& title, Element svg) {
+Element figure(const NodeRef& ref, const std::string& title, Element svg) {
     std::vector<Element> parts;
     if (!title.empty())
         parts.push_back(h("figcaption", {{"style", "font-weight: 600; margin-bottom: 4px"}}, {title}));
     parts.push_back(std::move(svg));
-    return h("figure", {{"className", "rx-chart"}, {"style", "margin: 0"}}, std::move(parts));
+    return h("figure", {{"ref", ref}, {"className", "rx-chart"}, {"style", "margin: 0"}}, std::move(parts));
 }
 
 Element svgRoot(int w, int hgt, const std::string& label, std::vector<Element> children) {
@@ -241,7 +306,8 @@ void xLabels(std::vector<Element>& out, const std::vector<std::string>& labels, 
 }
 
 Element BarChart(const BarChartProps& p) {
-    const int w = boxWidth(p.width), hgt = p.height > 0 ? p.height : 240;
+    const NodeRef box = useNodeRef();
+    const int w = boxWidth(p.width, box), hgt = p.height > 0 ? p.height : 240;
     const std::size_t n = pointCount(p.labels, p.series);
     const double legendH = p.series.size() > 1 ? 22 : 0;
     Plot plot{.left = 52, .top = 8 + legendH, .width = w - 52.0 - 8, .height = hgt - 8 - legendH - 24,
@@ -271,11 +337,12 @@ Element BarChart(const BarChartProps& p) {
     xLabels(parts, p.labels, n, hgt - 6, [&](std::size_t i) { return plot.left + group * (static_cast<double>(i) + 0.5); },
             plot.width);
     std::string label = p.ariaLabel.empty() ? spokenSeries("Bar chart", p.title, p.labels, p.series, p.unit) : p.ariaLabel;
-    return figure(p.title, svgRoot(w, hgt, label, std::move(parts)));
+    return figure(box, p.title, svgRoot(w, hgt, label, std::move(parts)));
 }
 
 Element LineChart(const LineChartProps& p) {
-    const int w = boxWidth(p.width), hgt = p.height > 0 ? p.height : 240;
+    const NodeRef box = useNodeRef();
+    const int w = boxWidth(p.width, box), hgt = p.height > 0 ? p.height : 240;
     const std::size_t n = pointCount(p.labels, p.series);
     const double legendH = p.series.size() > 1 ? 22 : 0;
     double lo = minOf(p.series, INFINITY), hi = maxOf(p.series, -INFINITY);
@@ -308,11 +375,12 @@ Element LineChart(const LineChartProps& p) {
     }
     xLabels(parts, p.labels, n, hgt - 6, xOf, plot.width);
     std::string label = p.ariaLabel.empty() ? spokenSeries("Line chart", p.title, p.labels, p.series, p.unit) : p.ariaLabel;
-    return figure(p.title, svgRoot(w, hgt, label, std::move(parts)));
+    return figure(box, p.title, svgRoot(w, hgt, label, std::move(parts)));
 }
 
 Element PieChart(const PieChartProps& p) {
-    const int w = boxWidth(p.width);
+    const NodeRef box = useNodeRef();
+    int w = boxWidth(p.width, box);
     double total = 0;
     for (double v : p.values) total += std::isfinite(v) ? std::max(v, 0.0) : 0;
     const double d = std::min(200.0, w * 0.45);
@@ -324,6 +392,7 @@ Element PieChart(const PieChartProps& p) {
     std::vector<Element> parts;
     std::vector<std::string> spoken;  // "Rent 1200 $ (64.9%)"
     double start = 0;
+    int longest = 0;  // legend line, in characters
     for (std::size_t i = 0; i < p.values.size(); ++i) {
         double v = std::isfinite(p.values[i]) ? std::max(p.values[i], 0.0) : 0;
         double share = total > 0 ? v / total : 0;
@@ -342,8 +411,13 @@ Element PieChart(const PieChartProps& p) {
         start += len;
         double ly = cy - 11.0 * static_cast<double>(p.values.size()) + 22.0 * static_cast<double>(i) + 15;
         parts.push_back(h("rect", {{"x", px(d + 24)}, {"y", px(ly - 10)}, {"width", 10}, {"height", 10}, {"rx", 2}, {"fill", fill}}));
-        parts.push_back(svgText(d + 40, ly, name + "  " + shortNumber(v) + p.unit + " · " + pct, "start"));
+        std::string line = name + "  " + shortNumber(v) + p.unit + " · " + pct;
+        longest = std::max(longest, cellsOf(line));
+        parts.push_back(svgText(d + 40, ly, std::move(line), "start"));
     }
+    // A box too narrow for the legend: the whole pie gets smaller, or the
+    // legend would run over what is next to the box.
+    if (p.width <= 0) w = std::max(w, static_cast<int>(px(d + 40 + 6.5 * longest)));
     if (p.donut) {
         parts.push_back(h("svg:text", {{"x", px(cx)}, {"y", px(cy + 6)}, {"text-anchor", "middle"}, {"font-size", 18},
                                        {"font-weight", 600}, {"fill", "currentColor"}},
@@ -353,7 +427,7 @@ Element PieChart(const PieChartProps& p) {
     if (label.empty())
         label = spokenTitle("Pie chart", p.title) + ". " +
                 (spoken.empty() ? std::string("No data") : spokenList(spoken.size(), [&](std::size_t i) { return spoken[i]; }));
-    return figure(p.title, svgRoot(w, hgt, label, std::move(parts)));
+    return figure(box, p.title, svgRoot(w, hgt, label, std::move(parts)));
 }
 
 #else
@@ -408,6 +482,18 @@ Element chartBox(const std::string& title, std::vector<Element> body, bool fits 
     return h("box", {}, std::move(body));
 }
 
+// The width of the box behind `ref` once it is laid out, 0 before that and
+// while `on` is false. `ref` is the chart's outermost element: the same node
+// for the component's whole life.
+int useMeasuredWidth(const NodeRef& ref, bool on) {
+    auto [width, setWidth] = useState(0);
+    useEffect([ref, on, setWidth = setWidth] {
+        // An empty function stops an earlier watch (the chart was given a width).
+        detail::watchWidth(ref, on ? [setWidth](int w) { if (w > 0) setWidth(w); } : std::function<void(int)>{});
+    }, deps(on));
+    return on ? width : 0;
+}
+
 Element BarChart(const BarChartProps& p) {
     const int width = widthFor(p.width);
     const bool fits = p.width <= 0;  // no width given: the bars share the room left in the box
@@ -450,7 +536,11 @@ std::string braille(std::uint8_t bits) {
 }
 
 Element LineChart(const LineChartProps& p) {
-    const int width = widthFor(p.width);
+    const bool fits = p.width <= 0;  // no width given: as wide as the box, which is known after the first layout
+    const NodeRef box = useNodeRef();
+    const int measured = useMeasuredWidth(box, fits);
+    const int window = widthFor(p.width);
+    const int width = measured > 0 ? measured : window;
     const int rows = p.rows > 0 ? p.rows : 10;
     const std::size_t n = pointCount(p.labels, p.series);
     double lo = minOf(p.series, INFINITY), hi = maxOf(p.series, -INFINITY);
@@ -499,6 +589,13 @@ Element LineChart(const LineChartProps& p) {
             px0 = x1, py0 = y1, have = true;
         }
     }
+    // The room left in the box, whatever is drawn there: a chart that asked for
+    // the width it was drawn at could never get narrower again.
+    auto plotCell = [&](std::vector<Element> runs) {
+        if (!fits) return h("box", {{"direction", "row"}}, std::move(runs));
+        return h("box", {{"direction", "row"}, {"flexGrow", 1}, {"flexShrink", 1}, {"flexBasis", 0}, {"minWidth", 4}, {"overflow", "hidden"}},
+                 std::move(runs));
+    };
     std::vector<Element> body;
     if (p.series.size() > 1) body.push_back(legendRow(p.series));
     for (int r = 0; r < rows; ++r) {
@@ -523,13 +620,19 @@ Element LineChart(const LineChartProps& p) {
         body.push_back(h("box", {{"direction", "row"}},
                          {h("box", {{"width", axisW + 1}, {"flexShrink", 0}, {"alignItems", "flex-end"}, {"paddingRight", 1}},
                             {h("text", {{"dim", true}, {"wrap", false}}, {axis})}),
-                          h("text", {{"dim", true}}, {"│"}), h("box", {{"direction", "row"}}, std::move(runs))}));
+                          h("text", {{"dim", true}}, {"│"}), plotCell(std::move(runs))}));
     }
-    if (n > 0)
-        body.push_back(h("box", {{"direction", "row"}, {"paddingLeft", axisW + 2}, {"width", width}},
-                         {h("text", {{"dim", true}, {"wrap", false}}, {labelAt(p.labels, 0)}), h("box", {{"flexGrow", 1}}),
-                          h("text", {{"dim", true}, {"wrap", false}}, {n > 1 ? labelAt(p.labels, n - 1) : std::string{}})}));
-    return chartBox(p.title, std::move(body));
+    if (n > 0) {
+        Element labels = h("box", {{"direction", "row"}, {"paddingLeft", axisW + 2}},
+                           {h("text", {{"dim", true}, {"wrap", false}}, {labelAt(p.labels, 0)}), h("box", {{"flexGrow", 1}}),
+                            h("text", {{"dim", true}, {"wrap", false}}, {n > 1 ? labelAt(p.labels, n - 1) : std::string{}})});
+        if (!fits) labels.props.set("width", width);
+        body.push_back(std::move(labels));
+    }
+    Element chart = chartBox(p.title, std::move(body), fits);
+    chart.props.set("ref", box);
+    if (fits) chart.props.set("alignSelf", "stretch");  // in a centered column too
+    return chart;
 }
 
 Element PieChart(const PieChartProps& p) {
@@ -578,6 +681,17 @@ Element PieChart(const PieChartProps& p) {
 #endif
 
 }  // namespace
+
+#ifdef __EMSCRIPTEN__
+extern "C" EMSCRIPTEN_KEEPALIVE void rx_charts_width(int id, int width) {
+    for (const Watch& w : watches())
+        if (w.id == id) {
+            w.setWidth(width);
+            break;
+        }
+    flushDom();  // outside of a DOM event
+}
+#endif
 
 std::string shortNumber(double value) {
     if (!std::isfinite(value)) return "–";

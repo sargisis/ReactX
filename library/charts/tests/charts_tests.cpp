@@ -1,4 +1,5 @@
 // rx-charts in a terminal (testing::Screen) and its number text.
+#include <algorithm>
 #include <string>
 
 #include "reactx/testing.hpp"
@@ -123,4 +124,83 @@ RX_TEST(pie_fills_its_box) {
                       60, 10);
     CHECK(count(s.text(), "█") == 38);  // the box's inside, split between the slices
     CHECK(s.shows("50%"));
+}
+
+namespace {
+// Braille and the axis: how far right the drawing of a line chart goes, and
+// whether every row ends inside the frame (the right border is still there).
+int brailleCells(const std::string& line) {
+    int n = 0;
+    for (std::size_t i = 0; i + 2 < line.size(); ++i)
+        n += line[i] == '\xE2' && static_cast<unsigned char>(line[i + 1]) >= 0xA0 && static_cast<unsigned char>(line[i + 1]) <= 0xA3;
+    return n;
+}
+int widestLine(const testing::Screen& s) {  // a flat line has a braille cell in every column of the plot
+    int widest = 0;
+    for (const auto& l : s.lines()) widest = std::max(widest, brailleCells(l));
+    return widest;
+}
+charts::LineChartProps flat(int width = 0) {  // the axis: "1", "0.5", "0" (3 cells), a space, the bar
+    return {.labels = {"Jan", "Dec"}, .series = {{.values = {1, 1}}, {.values = {0, 1}}}, .rows = 4, .width = width};
+}
+}  // namespace
+
+RX_TEST(a_line_fits_its_box) {
+    testing::Screen s(h("box", {{"width", 40}, {"border", true}}, {charts::line(flat())}), 100, 12);
+    CHECK(widestLine(s) == 38 - 5);  // the inside of the box without the axis; was cut: drawn for the window
+    CHECK(s.shows("Jan") && s.shows("Dec"));  // the last label was outside the box
+}
+
+RX_TEST(a_line_fits_a_box_in_a_box) {
+    testing::Screen s(framed(framed(charts::line(flat()))), 80, 14);
+    CHECK(widestLine(s) == 80 - 8 - 5);
+    CHECK(s.shows("Dec"));
+}
+
+RX_TEST(lines_share_a_row) {
+    testing::Screen s(h("box", {{"direction", "row"}}, {charts::line(flat()), charts::line(flat())}), 80, 12);
+    CHECK(widestLine(s) == 80 - 2 * 5);
+    std::string text = s.text();
+    CHECK(count(text, "Dec") == 2);
+}
+
+RX_TEST(a_line_follows_the_window) {
+    testing::Screen s(charts::line(flat()), 60, 12);
+    CHECK(widestLine(s) == 60 - 5);
+    s.resize(90, 12);
+    CHECK(widestLine(s) == 90 - 5);
+    s.resize(40, 12);
+    CHECK(widestLine(s) == 40 - 5);
+}
+
+namespace {
+Element Sidebar(const Props&) {  // its state changes the chart's room; the chart itself isn't rendered again
+    auto [open, setOpen] = useState(false);
+    return h("box", {{"width", open ? 30 : 10}, {"flexShrink", 0}},
+             {h("button", {{"onClick", [open, setOpen] { setOpen(!open); }}}, {"side"})});
+}
+}  // namespace
+
+RX_TEST(a_line_follows_its_box) {
+    testing::Screen s(h("box", {{"direction", "row"}}, {h(Sidebar), charts::line(flat())}), 80, 12);
+    CHECK(widestLine(s) == 80 - 10 - 5);
+    CHECK(s.click("side"));
+    CHECK(widestLine(s) == 80 - 30 - 5);
+    CHECK(s.shows("Dec"));
+    CHECK(s.click("side"));
+    CHECK(widestLine(s) == 80 - 10 - 5);
+}
+
+RX_TEST(a_line_fills_a_centered_column) {
+    testing::Screen s(h("box", {{"alignItems", "center"}}, {charts::line(flat())}), 60, 12);
+    CHECK(widestLine(s) == 60 - 5);
+}
+
+RX_TEST(a_given_width_is_kept) {
+    for (int width : {24, 40, 70}) {  // whatever the box and the window are
+        testing::Screen narrow(h("box", {{"width", 80}}, {charts::line(flat(width))}), 100, 12);
+        testing::Screen wide(charts::line(flat(width)), 200, 12);
+        CHECK(widestLine(narrow) == width - 5);
+        CHECK(widestLine(wide) == width - 5);
+    }
 }

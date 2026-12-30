@@ -23,10 +23,13 @@
     constructor(text) { super(); this.nodeValue = text; }
     get outerHTML() { return this.nodeValue; }
   }
+  const startWidths = {};  // rxTest.startWidth()
   class Element extends Node {
     constructor(tag, ns) {
       super();
       this.tagName = tag.toUpperCase();
+      if (startWidths[this.tagName] !== undefined)
+        Object.assign(this, { scrollTop: 0, scrollLeft: 0, scrollHeight: 0, scrollWidth: 0, clientHeight: 0, clientWidth: startWidths[this.tagName] });
       this.namespaceURI = ns || "http://www.w3.org/1999/xhtml";
       this.attributes = new Map();
       this.style = { cssText: "" };
@@ -123,6 +126,17 @@
     createElement(tag) { return new Element(tag); },
     createElementNS(ns, tag) { return new Element(tag, ns); },
     createTextNode(text) { return new Text(text); },
+  };
+
+  // Sizes: rxTest.resize() gives an element its width, tells its ResizeObservers
+  // and then runs the frame's requestAnimationFrame callbacks.
+  const observers = new Set();
+  let frame = [];
+  globalThis.requestAnimationFrame = (fn) => { frame.push(fn); return frame.length; };
+  globalThis.ResizeObserver = class {
+    constructor(fn) { this.fn = fn; this.targets = []; }
+    observe(el) { this.targets.push(el); observers.add(this); }
+    disconnect() { this.targets = []; observers.delete(this); }
   };
 
   // Browser history and fetch, enough for rx::router and rx::useFetch.
@@ -263,6 +277,16 @@
       Object.assign(el, { scrollTop: top, scrollLeft: 0, scrollHeight, scrollWidth: 300, clientHeight, clientWidth: 300 });
       el.dispatchEvent(event("scroll"));
     },
+    // The i-th <tag> of the page gets a new width.
+    resize: (tag, width, i) => {
+      const el = nth(app.querySelectorAll(tag), i, tag);
+      el.clientWidth = width;
+      for (const o of [...observers]) if (o.targets.includes(el)) o.fn([{ target: el }], o);
+      for (const fn of frame.splice(0)) fn();
+    },
+    // Every new <tag> is `width` px wide from the start (0 = not laid out).
+    startWidth: (tag, width) => { startWidths[tag.toUpperCase()] = width; },
+    observers: () => String(observers.size),
     focusIn: (id) => byId(id).dispatchEvent(event("focusin")),
     rect: (id, left, top) => { byId(id).rect = { left, top, width: 10, height: 10 }; },
     // A pointer event like a browser sends it: to the captured element if any.

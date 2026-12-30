@@ -33,8 +33,7 @@ struct BarChartProps {
     std::string title{};
     std::string unit{};     // after values: "km", " %"
     int height = 0;         // browser: px (default 240); terminal: unused
-    int width = 0;          // terminal: cells (default: the width of its box); browser: px it is drawn at
-                            // (default: the window's; set it in a narrow box so the text stays 12px)
+    int width = 0;          // terminal: cells; browser: px it is drawn at (default: the width of its box)
     std::string ariaLabel{};  // browser: what a screen reader says (default: kind, title and values, in English)
     std::string key{};
 };
@@ -48,8 +47,7 @@ struct LineChartProps {
     std::string unit{};
     int height = 0;         // browser: px (default 240)
     int rows = 0;           // terminal: rows (default 10)
-    int width = 0;          // terminal: cells (default: the window's width; inside cards, set it);
-                            // browser: px it is drawn at (default: the window's)
+    int width = 0;          // as in bar(): the width of its box unless given
     bool dots = true;       // browser: a dot on every value
     std::string ariaLabel{};  // browser: what a screen reader says (default: kind, title and values, in English)
     std::string key{};
@@ -64,7 +62,7 @@ struct PieChartProps {
     std::string title{};
     std::string unit{};
     bool donut = false;     // browser: a ring with the total in the middle
-    int width = 0;          // terminal: cells (default: the width of its box); browser: px, as in bar()
+    int width = 0;          // as in bar(): the width of its box unless given
     std::string ariaLabel{};  // browser: what a screen reader says (default: kind, title and values, in English)
     std::string key{};
 };

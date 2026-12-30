@@ -22,8 +22,12 @@ namespace rx {
 struct Element;
 class Props;
 class Renderer;
+class NodeRef;
 namespace detail {
 class Reconciler;
+// Renderer::watchWidth of the node behind a ref (terminal: cells); false
+// without a node or if the backend can't.
+bool watchWidth(const NodeRef& ref, std::function<void(int)> onWidth);
 }
 
 // A node of the backend (a DOM element, a terminal box); 0 means none.
@@ -211,6 +215,7 @@ public:
 
 private:
     friend class detail::Reconciler;
+    friend bool detail::watchWidth(const NodeRef& ref, std::function<void(int)> onWidth);
     struct State {
         NodeHandle node = 0;
         Renderer* renderer = nullptr;  // the backend the node belongs to

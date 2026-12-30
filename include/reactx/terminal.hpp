@@ -157,6 +157,8 @@ public:
     // An overflow="scroll" box's position and sizes in rows (NodeRef::scrollMetrics), and moving it.
     std::optional<ScrollEvent> scrollMetrics(NodeHandle box) override;
     bool scrollTo(NodeHandle box, int top) override;
+    // A node's width in cells, now and when a repaint lays it out differently.
+    bool watchWidth(NodeHandle node, std::function<void(int)> onWidth) override;
     // How far a scroll box is scrolled, in rows (0 = top).
     int scrollTop(NodeHandle box) const;
     // Scroll a box by `rows` (negative = up), within its content. True if it moved.
@@ -200,6 +202,8 @@ private:
     bool inside(NodeHandle h, NodeHandle ancestor) const;
     void bringIntoView(const Layout& layout, NodeHandle node);
     void propChanged(NodeHandle node, std::string_view name);
+    int widthOf(NodeHandle node) const;  // as laid out, border included; 0 if it isn't
+    void reportWidths();
 
 
     Output output_;
@@ -250,6 +254,12 @@ private:
     std::vector<NodeHandle> scrolled_;  // onScroll still to send
     NodeHandle scrolledTo_ = 0;         // the focus last scrolled into view
     NodeHandle scrollRequest_ = 0;      // scrollIntoView for the next repaint
+
+    struct WidthWatch {
+        std::function<void(int)> onWidth;
+        int last = 0;  // the width it was told
+    };
+    std::unordered_map<NodeHandle, WidthWatch> widthWatches_;
 
     // Mouse: where each node was drawn in the last repaint, in drawing order
     // (later = on top), and what the pointer is doing.

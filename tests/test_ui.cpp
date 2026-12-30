@@ -284,6 +284,23 @@ TEST(badge_draws_its_text) {
     CHECK(contains(s.text(), "[draft]  Critical"));  // " Critical " on red (trailing spaces are trimmed)
 }
 
+TEST(table_badge_wider_than_its_column_keeps_its_bracket) {
+    auto table = [](int width, ui::Align align = ui::Align::Start, ui::Variant variant = ui::Variant::Default) {
+        return ui::table({.columns = {{.title = "Status", .width = width, .align = align}, {.title = "Name"}},
+                          .rows = {{.cells = {ui::badge({.text = "In progress", .variant = variant}), "bolt"}, .key = "bolt"}}});
+    };
+    Screen fits(table(13), 40, 6);
+    CHECK(contains(fits.text(), "[In progress] bolt"));
+    Screen narrow(table(12), 40, 6);  // "[In progress]" takes 13 cells
+    CHECK(contains(narrow.text(), "[In progre…] bolt"));
+    Screen end(table(12, ui::Align::End), 40, 6);
+    CHECK(contains(end.text(), "[In progre…] bolt"));
+    Screen center(table(10, ui::Align::Center), 40, 6);
+    CHECK(contains(center.text(), "[In prog…] bolt"));
+    Screen filled(table(12, ui::Align::Start, ui::Variant::Danger), 40, 6);
+    CHECK(contains(filled.text(), " In progre…  bolt"));
+}
+
 std::string menuPicked;
 
 Element MenuApp(const Props&) {

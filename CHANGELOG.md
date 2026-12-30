@@ -6,6 +6,10 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+
+- In a terminal, a `ui::badge` wider than its `ui::table` column lost its closing bracket (`[In progress`). Now it is cut with "…" and keeps it: `[In progre…]`. The brackets take 2 cells of the column's `.width`.
+
 ## [1.9.1] — 2026-12-30
 
 Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.

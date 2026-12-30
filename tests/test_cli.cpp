@@ -240,6 +240,57 @@ void quick(const fs::path& tmp) {
     }
 }
 
+// `reactx test` that can't build says why, not always "run reactx update".
+// Tiny CMake projects without ReactX, so nothing of it is compiled.
+void testHints(const fs::path& tmp) {
+    std::cout << "test: the hint after a failed build names the real reason\n";
+    int n = 0;
+    auto hint = [&](const std::string& reactxSource, const std::string& cmake) {
+        fs::path dir = tmp / ("hint-" + std::to_string(++n));
+        fs::create_directories(dir / "tests");
+        std::ofstream(dir / "tests/app_tests.cpp") << "int main() {}\n";
+        std::ofstream(dir / "reactx.json") << R"({"name": "my-app", "reactx": )" << reactxSource << "}";
+        std::ofstream(dir / "CMakePresets.json") << R"({"version": 6,
+            "configurePresets": [{"name": "native", "generator": "Ninja", "binaryDir": "${sourceDir}/build/native"}],
+            "buildPresets": [{"name": "native", "configurePreset": "native"}]})";
+        std::ofstream(dir / "CMakeLists.txt") << "cmake_minimum_required(VERSION 3.24)\nproject(x LANGUAGES NONE)\n" << cmake;
+        auto r = reactx({"test"}, dir);
+        CHECK(r.code == 1);
+        auto at = r.out.rfind("reactx: test: ");
+        CHECK(at != std::string::npos);
+        return at == std::string::npos ? r.out : r.out.substr(at);
+    };
+    const std::string now = R"({"git": "https://example.com/x.git", "rev": "v1.9.1"})";
+    const std::string old = R"({"git": "https://example.com/x.git", "rev": "v0.17.0"})";
+    const std::string failingStep = "add_custom_target(my_app_tests COMMAND ${CMAKE_COMMAND} -E false)\n";
+
+    // The tests' code (or the app's) is wrong: no word about versions, whatever the project's ReactX.
+    for (const auto& source : {now, old}) {
+        auto step = hint(source, failingStep);
+        CHECK(contains(step, "the tests don't build") && !contains(step, "v0.18.0") && !contains(step, "reactx update"));
+    }
+    auto configure = hint(now, "message(FATAL_ERROR \"broken on purpose\")\n");
+    CHECK(contains(configure, "CMake couldn't configure") && !contains(configure, "reactx update"));
+    // CMakeLists.txt broken after the first build: Ninja runs CMake again, and that fails.
+    hint(now, failingStep);
+    fs::path dir = tmp / ("hint-" + std::to_string(n));
+    std::ofstream(dir / "CMakeLists.txt", std::ios::app) << "message(FATAL_ERROR \"broken later\")\n";
+    fs::last_write_time(dir / "CMakeLists.txt", fs::file_time_type::clock::now() + 2s);  // surely newer than build.ninja
+    auto again = reactx({"test"}, dir);
+    CHECK(again.code == 1 && contains(again.out, "test: CMake couldn't configure") && !contains(again.out, "reactx update"));
+
+    // No <name>_tests target: the only case where an old ReactX can be the reason.
+    auto noTargetOld = hint(old, "");
+    CHECK(contains(noTargetOld, "ReactX v0.17.0") && contains(noTargetOld, "run `reactx update`"));
+    auto noTarget = hint(now, "");
+    CHECK(contains(noTarget, "no target my_app_tests") && contains(noTarget, "reactx_add_app(my_app ...)"));
+    CHECK(!contains(noTarget, "v0.18.0") && !contains(noTarget, "reactx update"));
+    for (const std::string source : {R"({"path": "/src/reactx"})", R"({"git": "https://example.com/x.git", "rev": "main"})"}) {
+        auto unknown = hint(source, "");  // the version isn't known: both reasons
+        CHECK(contains(unknown, "no target my_app_tests") && contains(unknown, "v0.18.0 or newer"));
+    }
+}
+
 // `reactx update` against a local git repository with release tags (no network).
 void update(const fs::path& tmp) {
     std::cout << "update picks the newest release (SemVer, not text order)\n";
@@ -375,6 +426,7 @@ void endToEnd(const fs::path& tmp) {
             << "\nRX_TEST(fails_on_purpose) { rx::testing::Screen s(rx::h(App)); CHECK(s.shows(\"no such text\")); }\n";
     }
     auto failing = reactx({"test"}, tmp / "term-app");
+    CHECK(!contains(failing.out, "don't build"));  // built and ran: the test failed, not the build
     CHECK(failing.code != 0 && contains(failing.out, "FAIL") && contains(failing.out, "no such text"));
     auto filtered = reactx({"test", "plus_one"}, tmp / "term-app");
     CHECK(filtered.code == 0 && contains(filtered.out, "OK, 1 test passed"));
@@ -509,6 +561,7 @@ int main(int argc, char** argv) {
             // with them, `reactx new` writes their path instead of ${env:EMSDK}.
             ::setenv("REACTX_HOME", (tmp.path / "rx-home").c_str(), 1);
             quick(tmp.path);
+            testHints(tmp.path);
             update(tmp.path);
         }
     } catch (const std::exception& e) {

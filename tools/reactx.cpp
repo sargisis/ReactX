@@ -1145,8 +1145,25 @@ int cmdInstall(const std::vector<std::string>& args) {
 // such target, or a build step (compiler, linker, ...) failed.
 enum class BuildFailure { Configure, NoTarget, Step };
 
-// Configures (first time) and builds a preset; returns true on success, else
-// says in `why` (when given) what failed.
+// True if Ninja stopped because it can't read the files CMake wrote for it
+// (build.ninja, CMakeFiles/rules.ninja). It then can't run CMake to write them
+// again either, so every later build fails the same way. An error in a build
+// step, or in CMake while Ninja reruns it, isn't one of these.
+bool ninjaFilesBroken(std::string_view log) {
+    for (auto part : std::views::split(log, '\n')) {
+        std::string_view line(part.begin(), part.end());
+        constexpr std::string_view kError = "ninja: error: ";
+        if (!line.starts_with(kError)) continue;
+        line.remove_prefix(kError.size());
+        for (std::string_view broken : {"build.ninja:", "CMakeFiles/rules.ninja:", "loading 'build.ninja'"})
+            if (line.starts_with(broken)) return true;
+    }
+    return false;
+}
+
+// Configures (first time, after a change of reactx.json, or when Ninja can't
+// read its files) and builds a preset; returns true on success, else says in
+// `why` (when given) what failed.
 bool build(const fs::path& root, const std::string& preset, const std::string& target = {}, BuildFailure* why = nullptr) {
     if (preset == "web" && !std::getenv("EMSDK"))
         fail("the web build needs Emscripten: run `reactx install` (or set EMSDK)");
@@ -1156,33 +1173,46 @@ bool build(const fs::path& root, const std::string& preset, const std::string& t
     // CMake reads reactx.json while configuring: after `reactx update` / `add` /
     // `remove` configure again, so the new ReactX version and dependencies are fetched.
     bool manifestChanged = !fresh && fs::last_write_time(root / "reactx.json", ec) > fs::last_write_time(cache, ec);
-    if (fresh || manifestChanged) {
-        std::vector<std::string> configure{"cmake", "--preset", preset};
+    // No build.ninja: the last configure failed. An empty one (a crash, a full disk)
+    // is worse: Ninja has "no work to do" and the build looks successful.
+    fs::path ninjaFile = root / "build" / preset / "build.ninja";
+    bool nothingToRead = !fresh && (!fs::exists(ninjaFile, ec) || fs::file_size(ninjaFile, ec) == 0);
+    auto configure = [&] {
+        std::vector<std::string> command{"cmake", "--preset", preset};
         // ReactX needs GCC 15+ natively; the default `c++` may be older. A downloaded
         // CLI was built elsewhere: its compiler path may not exist on this machine.
         std::string_view compiler = REACTX_CXX_COMPILER;
         if (fresh && preset == "native" && !std::getenv("CXX") && !compiler.empty() && fs::exists(compiler, ec))
-            configure.push_back(std::string("-DCMAKE_CXX_COMPILER=") + std::string(compiler));
+            command.push_back(std::string("-DCMAKE_CXX_COMPILER=") + std::string(compiler));
         std::string log;
-        if (runLogged(configure, root, log) != 0) {
-            showFailure(root, preset, log);
-            if (why) *why = BuildFailure::Configure;
-            return false;
-        }
-    }
+        if (runLogged(command, root, log) == 0) return true;
+        showFailure(root, preset, log);
+        if (why) *why = BuildFailure::Configure;
+        return false;
+    };
+    if ((fresh || manifestChanged || nothingToRead) && !configure()) return false;
     std::vector<std::string> command{"cmake", "--build", "--preset", preset};
     if (!target.empty()) command.insert(command.end(), {"--target", target});
     std::string log;
-    if (runLogged(command, root, log) != 0) {
-        showFailure(root, preset, log);
-        // Ninja's words (the presets use Ninja).
-        bool noTarget = !target.empty() && log.contains("ninja: error: unknown target '" + target + "'");
-        // The build runs CMake again when CMakeLists.txt changed: that can fail too.
-        bool configure = log.contains("-- Configuring incomplete, errors occurred!");
-        if (why) *why = noTarget ? BuildFailure::NoTarget : configure ? BuildFailure::Configure : BuildFailure::Step;
-        return false;
+    int code = runLogged(command, root, log);
+    if (code != 0 && ninjaFilesBroken(log)) {
+        // Configure again, once: CMake writes the files anew and keeps its cache
+        // and what is already compiled.
+        const std::string where = "build/" + preset + "/build.ninja";
+        if (explain::russianLocale()) std::println("reactx: Ninja не может прочитать {}, создаю его заново", where);
+        else std::println("reactx: Ninja can't read {}, making it again", where);
+        if (!configure()) return false;
+        log.clear();
+        code = runLogged(command, root, log);
     }
-    return true;
+    if (code == 0) return true;
+    showFailure(root, preset, log);
+    // Ninja's words (the presets use Ninja).
+    bool noTarget = !target.empty() && log.contains("ninja: error: unknown target '" + target + "'");
+    // The build runs CMake again when CMakeLists.txt changed: that can fail too.
+    bool reconfigure = log.contains("-- Configuring incomplete, errors occurred!");
+    if (why) *why = noTarget ? BuildFailure::NoTarget : reconfigure ? BuildFailure::Configure : BuildFailure::Step;
+    return false;
 }
 
 // What makes a web build big, from the linker map reactx_add_app writes

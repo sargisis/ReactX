@@ -461,6 +461,52 @@ void endToEnd(const fs::path& tmp) {
     auto again = reactx({"build", "--verbose"}, tmp / "term-app");
     CHECK(again.code == 0 && contains(again.out, "Configuring done"));
 
+    std::cout << "e2e: a broken build.ninja is made again, without deleting build/native\n";
+    {
+        fs::path app = tmp / "term-app", native = app / "build/native", ninja = native / "build.ninja";
+        // The rewritten reactx.json above is newer than CMakeCache.txt (CMake leaves an
+        // unchanged cache alone), so every build would configure before Ninja runs.
+        fs::last_write_time(app / "reactx.json", fs::last_write_time(native / "CMakeCache.txt") - 1s);
+        const std::string good = read(ninja);
+        std::ofstream(native / "kept.txt") << "kept";
+        const auto object = fs::last_write_time(native / "CMakeFiles/term_app.dir/src/main.cpp.o");
+        auto heals = [&](const char* what, bool told) {
+            fs::remove(native / "term_app");  // so that a build which does nothing shows
+            auto r = reactx({"build"}, app);
+            bool ok = r.code == 0 && fs::exists(native / "term_app") && read(ninja) == good &&
+                      contains(r.out, "making it again") == told;
+            if (!ok) std::cerr << "  " << what << ":\n" << r.out << '\n';
+            return ok;
+        };
+        ::setenv("LC_ALL", "C", 1);  // the message in English
+        std::ofstream(ninja, std::ios::app) << "\nbuild broken: phony $<X>\n";  // what CMake 4.5 + ReactX 1.9.0 left
+        CHECK(heals("bad $-escape", true));
+        std::ofstream(ninja) << good.substr(0, good.find("\nbuild ") + 8);
+        CHECK(heals("cut off", true));
+        std::ofstream(native / "CMakeFiles/rules.ninja") << "garbage\n";
+        CHECK(heals("rules.ninja", true));
+        std::ofstream(ninja).close();
+        CHECK(heals("empty", false));
+        fs::remove(ninja);
+        CHECK(heals("missing", false));
+        CHECK(heals("healthy", false));
+        CHECK(!contains(reactx({"build", "--verbose"}, app).out, "Configuring done"));  // a working build isn't configured again
+        CHECK(fs::exists(native / "kept.txt"));
+        CHECK(fs::last_write_time(native / "CMakeFiles/term_app.dir/src/main.cpp.o") == object);  // nor compiled again
+
+        // CMake itself fails: its error is shown, and shown again by the next build.
+        const std::string lists = read(app / "CMakeLists.txt");
+        std::ofstream(app / "CMakeLists.txt", std::ios::app) << "message(FATAL_ERROR \"broken on purpose\")\n";
+        std::ofstream(ninja) << "garbage\n";
+        for (int i = 0; i < 2; ++i) {
+            auto r = reactx({"build"}, app);
+            CHECK(r.code != 0 && contains(r.out, "broken on purpose"));
+        }
+        std::ofstream(app / "CMakeLists.txt") << lists;
+        CHECK(reactx({"build"}, app).code == 0);
+        ::unsetenv("LC_ALL");
+    }
+
     std::cout << "e2e: a native build of a web project builds its tests, not the browser main\n";
     {
         fs::path dir = tmp / "web-tests";

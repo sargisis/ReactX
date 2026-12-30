@@ -80,8 +80,17 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
 
+      # The CMake installer of this version of the workflow: an older tag that is
+      # published again doesn't have it.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          path: ci
+
       - name: Install tools
-        run: apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends ninja-build
+          ci/.github/install-cmake.sh
 
       - name: Build
         run: |

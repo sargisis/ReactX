@@ -622,6 +622,18 @@ if(TARGET reactx_cli)
   set_tests_properties(reactx_cli_e2e_tests PROPERTIES LABELS slow TIMEOUT 1500)
 endif()
 
+if(CMAKE_GENERATOR STREQUAL "Ninja")
+  # reactx_add_app with this CMake: Ninja must be able to read the build.ninja of
+  # an app with tests/ (CMake 4.5 once broke it: "bad $-escape"). The target
+  # "help" makes Ninja load the file and compile nothing.
+  add_test(NAME reactx_app_configure COMMAND ${CMAKE_CTEST_COMMAND}
+    --build-and-test ${PROJECT_SOURCE_DIR}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/app_configure
+    --build-generator Ninja --build-makeprogram ${CMAKE_MAKE_PROGRAM} --build-target help
+    --build-options -DREACTX_SOURCE_DIR=${PROJECT_SOURCE_DIR} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                    "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}" -DREACTX_MODULES=${REACTX_MODULES}
+                    -DREACTX_CACHE_DIR=${REACTX_CACHE_DIR} -DFETCHCONTENT_SOURCE_DIR_YOGA=${yoga_SOURCE_DIR})
+endif()
+
 add_executable(reactx_testing_tests tests/test_testing.cpp)
 target_link_libraries(reactx_testing_tests PRIVATE reactx_testing)
 add_test(NAME reactx_testing_tests COMMAND reactx_testing_tests)

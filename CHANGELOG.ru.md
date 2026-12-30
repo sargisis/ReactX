@@ -8,7 +8,7 @@ In English: [CHANGELOG.md](CHANGELOG.md).
 
 ### Исправлено
 
-- В терминале `ui::badge` шире своего столбца `ui::table` терял закрывающую скобку (`[In progress`). Теперь он сокращается с «…» и сохраняет её: `[In progre…]`. Скобки занимают 2 знака из `.width` столбца.
+- На CMake 4.5 не собирались веб-проекты с `web.prerender` в `reactx.json`: «ninja: error: build.ninja: bad $-escape». В 1.9.1 это исправлено только для `<app>_tests`, а у `<app>_prerender` была та же проблема. Если сборка уже падает, после `reactx update` один раз удалите `build/web`.
 
 ## [1.9.1] — 2026-12-30
 

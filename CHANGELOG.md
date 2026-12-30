@@ -8,7 +8,7 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ### Fixed
 
-- In a terminal, a `ui::badge` wider than its `ui::table` column lost its closing bracket (`[In progress`). Now it is cut with "…" and keeps it: `[In progre…]`. The brackets take 2 cells of the column's `.width`.
+- Web projects with `web.prerender` in `reactx.json` failed to build with CMake 4.5: "ninja: error: build.ninja: bad $-escape". 1.9.1 fixed this for `<app>_tests` only; `<app>_prerender` had the same problem. After `reactx update`, delete `build/web` once if its build already fails.
 
 ## [1.9.1] — 2026-12-30
 

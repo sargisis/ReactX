@@ -120,8 +120,9 @@ function(reactx_add_app target)
     # (target_link_libraries, include folders, defines) follows it.
     add_executable(${target}_prerender ${APP_SOURCES})
     _reactx_use_ccache(${target}_prerender)
+    # Without CMake 4.5's own `import std` entry, as for the tests above.
     target_link_libraries(${target}_prerender PRIVATE reactx::reactx reactx::prerender
-                          $<TARGET_PROPERTY:${target},LINK_LIBRARIES>)
+                          $<FILTER:$<TARGET_PROPERTY:${target},LINK_LIBRARIES>,EXCLUDE,@cmake_cxx_std>)
     target_include_directories(${target}_prerender PRIVATE $<TARGET_PROPERTY:${target},INCLUDE_DIRECTORIES>)
     target_compile_definitions(${target}_prerender PRIVATE $<TARGET_PROPERTY:${target},COMPILE_DEFINITIONS>)
     target_compile_options(${target}_prerender PRIVATE $<TARGET_PROPERTY:${target},COMPILE_OPTIONS>)

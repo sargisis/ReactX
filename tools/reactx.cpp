@@ -1810,7 +1810,7 @@ std::string_view commandHelp(std::string_view command) {
                "      rx::testing::Screen s(rx::h(App));\n"
                "      s.type(\"Ann\");       // into the focused field\n"
                "      s.press(\"Enter\");    // also \"Tab\", \"Ctrl+s\", \"Up\", ...\n"
-               "      s.click(\"Save\");     // the first place showing this text\n"
+               "      s.click(\"Save\");     // the button showing this text\n"
                "      CHECK(s.shows(\"Saved\"));\n"
                "  }\n\n"
                "  name   run only the tests whose name contains it: reactx test saving\n";

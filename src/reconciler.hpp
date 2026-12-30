@@ -79,6 +79,7 @@ public:
     void render(Element element);
     void flush();
     bool dispatch(NodeHandle node, const std::string& event, const EventData& data);
+    bool handles(NodeHandle node, std::string_view event) const;
 
     void schedule(Fiber& fiber);
     void queueEffect(std::weak_ptr<Fiber> fiber, std::size_t index);

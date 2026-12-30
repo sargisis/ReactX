@@ -8,7 +8,7 @@ In English: [CHANGELOG.md](CHANGELOG.md).
 
 ### Исправлено
 
-- На CMake 4.5 не собирались веб-проекты с `web.prerender` в `reactx.json`: «ninja: error: build.ninja: bad $-escape». В 1.9.1 это исправлено только для `<app>_tests`, а у `<app>_prerender` была та же проблема. Если сборка уже падает, после `reactx update` один раз удалите `build/web`.
+- `reactx test` после любой неудачной сборки, даже из-за опечатки в тесте, писал «a project made before ReactX v0.18.0 needs `reactx update` first». Теперь подсказка называет настоящую причину: код не компилируется, CMake не может настроить проект или в проекте нет цели с тестами. `reactx update` предлагается, только если ReactX в проекте действительно старше v0.18.0.
 
 ## [1.9.1] — 2026-12-30
 

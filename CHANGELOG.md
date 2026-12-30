@@ -8,7 +8,7 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ### Fixed
 
-- Web projects with `web.prerender` in `reactx.json` failed to build with CMake 4.5: "ninja: error: build.ninja: bad $-escape". 1.9.1 fixed this for `<app>_tests` only; `<app>_prerender` had the same problem. After `reactx update`, delete `build/web` once if its build already fails.
+- `reactx test` said "a project made before ReactX v0.18.0 needs `reactx update` first" after every failed build, even for a typo in a test. Now the hint names the real reason: the code doesn't compile, CMake can't configure the project, or the project has no tests target. `reactx update` is suggested only when the project's ReactX really is older than v0.18.0.
 
 ## [1.9.1] — 2026-12-30
 

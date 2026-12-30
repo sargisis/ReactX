@@ -6,6 +6,10 @@ All notable changes to ReactX. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+
+- `testing::Screen::click("Sign in")` pressed the first text on the screen that matched, such as the card's title above the button, and the test went on without a click. Now it clicks the first match that reacts to a click (a button, an `onClick`, a text field); plain text only if there is no such match.
+
 ## [1.9.1] — 2026-12-30
 
 Fixes from a trial app (an issue tracker with a server, a web and a terminal client). The important one: with CMake 4.5 native builds of projects from `reactx new` failed. Two small additions to the `grid` and `charts` libraries.
